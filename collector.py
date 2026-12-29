@@ -1,0 +1,217 @@
+#!/usr/bin/env python3
+"""Fetch a centrally cached, public EA snapshot; never invent missing observations."""
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timedelta, timezone
+import json
+import math
+from pathlib import Path
+import sys
+import time
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlparse, urlencode
+from urllib.request import Request, urlopen
+
+BASE = "https://environment.data.gov.uk/flood-monitoring/"
+STATIONS = {
+    "43165": ("Hampshire Avon", "level"), "43113": ("Hampshire Avon", "level"),
+    "43108": ("Nadder", "level"), "43109": ("Nadder", "level"),
+    "43111": ("Wylye", "level"), "43116": ("Wylye", "level"),
+    "43157": ("Bourne", "level"), "43158": ("Bourne", "level"),
+    "43120": ("Ebble", "level"), "43177": ("Ebble", "level"),
+    "432310": ("Wylye", "flow"), "432520": ("Ebble", "flow"),
+}
+CATALOGUE = BASE + "id/stations?lat=51.07&long=-1.80&dist=35&_limit=1000"
+HYDROLOGY = {
+    "432130": ("Hampshire Avon", "Amesbury", "ea442d7a-f666-450a-a04f-449b7aec9edb"),
+    "432210": ("Nadder", "Wilton", "439b85d9-21c4-4ae9-839f-5b31d1625aba"),
+    "432420": ("Bourne", "Salisbury Bourne", "6ca98855-a69f-458b-b798-6283f7644857"),
+}
+
+
+def get_json(url):
+    if urlparse(url).hostname != "environment.data.gov.uk":
+        raise ValueError("Unexpected API host")
+    url = url.replace("http://", "https://", 1)
+    req = Request(url, headers={"User-Agent": "ChalkstreamWatch/0.1 environmental portfolio", "Accept": "application/json"})
+    for attempt in range(3):
+        try:
+            with urlopen(req, timeout=25) as response:
+                return json.load(response)
+        except (HTTPError, URLError, TimeoutError, ConnectionError) as exc:
+            transient = (isinstance(exc, HTTPError) and exc.code in (408, 429, 500, 502, 503, 504)) or (not isinstance(exc, HTTPError))
+            if not transient or attempt == 2:
+                raise
+            delay = 2 ** attempt
+            if isinstance(exc, HTTPError) and exc.headers:
+                retry_after = exc.headers.get("Retry-After", "")
+                if retry_after.isdigit():
+                    delay = min(30, max(delay, int(retry_after)))
+            time.sleep(delay)
+
+
+def choose_measure(station, parameter):
+    measures = station.get("measures", [])
+    if isinstance(measures, dict):
+        measures = [measures]
+    candidates = [m for m in measures if m.get("parameter") == parameter and m.get("period") == 900
+                  and (parameter != "level" or m.get("qualifier") == "Stage")
+                  and m.get("unitName") in (("m", "mASD") if parameter == "level" else ("m3/s",))]
+    return min(candidates, key=lambda m: (m.get("unitName") != "mASD", m.get("@id", ""))) if candidates else None
+
+
+def parse_reading(items):
+    if isinstance(items, dict):
+        items = [items]
+    valid = []
+    for row in items or []:
+        value, at = row.get("value"), row.get("dateTime")
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and isinstance(at, str):
+            try:
+                stamp = datetime.fromisoformat(at.replace("Z", "+00:00"))
+                if stamp.tzinfo is not None:
+                    valid.append((stamp, row))
+            except ValueError:
+                pass
+    return max(valid, key=lambda x: x[0])[1] if valid else None
+
+
+def parse_history(items):
+    """Normalise valid UTC-dated values, deduplicating timestamps chronologically."""
+    if isinstance(items, dict):
+        items = [items]
+    readings = {}
+    for row in items or []:
+        valid = parse_reading([row])
+        if valid:
+            stamp = datetime.fromisoformat(valid["dateTime"].replace("Z", "+00:00"))
+            readings[stamp] = {"observed_at": stamp.astimezone(timezone.utc).isoformat(), "value": valid["value"]}
+    return [readings[stamp] for stamp in sorted(readings)]
+
+
+def parse_hydrology(items):
+    """Preserve EA's original timestamps and quality; their documented zone is GMT."""
+    rows = {}
+    for row in items or []:
+        value, stamp = row.get("value"), row.get("dateTime")
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and isinstance(stamp, str):
+            try:
+                datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+            except ValueError:
+                continue
+            rows[stamp] = {"observed_at": stamp, "value": value, "quality": row.get("quality"), "completeness": row.get("completeness"), "qcode": row.get("qcode")}
+    return [rows[key] for key in sorted(rows)]
+
+
+def collect_hydrology(wiski, river, label, guid, period, since):
+    daily = period == 86400
+    code = "m-86400" if daily else "i-900"
+    measure = f"https://environment.data.gov.uk/hydrology/id/measures/{guid}-flow-{code}-m3s-qualified"
+    result = {"river": river, "station_id": wiski, "station": label, "parameter": "flow", "unit": "m3/s", "period_seconds": period,
+              "measure_id": measure, "source": "EA Hydrology API", "timestamp_zone": "GMT", "statistic": "daily mean" if daily else "instantaneous",
+              "measurement": None, "problem": None, "history": [], "history_problem": None}
+    try:
+        latest = get_json(measure + "/readings?latest")
+        rows = parse_hydrology(latest.get("items", []))
+        result["measurement"] = rows[-1] if rows else None
+        if not rows:
+            result["problem"] = "No latest reading returned."
+    except Exception as exc:
+        result["problem"] = "Reading unavailable: " + type(exc).__name__
+    try:
+        query = urlencode({"mineq-date": since.date().isoformat(), "_sort": "dateTime", "_limit": 10000})
+        response = get_json(measure + "/readings?" + query)
+        items = response.get("items", [])
+        if response.get("meta", {}).get("next") or len(items) >= 10000:
+            raise RuntimeError("History may be truncated")
+        result["history"] = parse_hydrology(items)
+        if not result["history"]:
+            result["history_problem"] = "No history returned for the requested period."
+    except Exception as exc:
+        result["history_problem"] = "Historical readings unavailable: " + type(exc).__name__
+    return result
+
+
+def retain_previous_on_error(records, previous):
+    """Keep explicitly labelled earlier data when a particular request fails."""
+    def key(record):
+        return (record.get("station_id"), record.get("parameter"), record.get("source"), record.get("statistic"), record.get("measure_id"))
+    saved = {key(item): item for item in previous.get("stations", [])}
+    for record in records:
+        old = saved.get(key(record), {})
+        if record.get("problem") and record.get("measurement") is None and old.get("measurement"):
+            record["measurement"] = old["measurement"]
+            record["problem"] += "; showing earlier cached observation"
+        if record.get("history_problem") and not record.get("history") and old.get("history"):
+            record["history"] = old["history"]
+            record["history_problem"] += "; showing earlier cached history"
+    return records
+
+
+def collect_station(station, river, parameter, since=None):
+    measure = choose_measure(station, parameter)
+    result = {"river": river, "station_id": str(station.get("stationReference")), "station": station.get("label"),
+              "parameter": parameter, "latitude": station.get("lat"), "longitude": station.get("long"),
+              "measurement": None, "problem": None, "history": [], "history_problem": None}
+    if not measure:
+        result["problem"] = "No suitable 15-minute measure in the station catalogue."
+        return result
+    result.update({"measure_id": measure.get("@id"), "unit": measure.get("unitName"), "qualifier": measure.get("qualifier"), "period_seconds": measure.get("period")})
+    try:
+        response = get_json(measure["@id"].replace("http://", "https://", 1) + "/readings?latest")
+        row = parse_reading(response.get("items"))
+        result["measurement"] = {"value": row["value"], "observed_at": row["dateTime"]} if row else None
+        if row is None:
+            result["problem"] = "No latest reading was returned."
+    except Exception as exc:
+        result["problem"] = "Reading unavailable: " + type(exc).__name__
+    if since is not None:
+        try:
+            query = urlencode({"since": since.isoformat(), "_sorted": "", "_limit": 10000})
+            history = get_json(measure["@id"].replace("http://", "https://", 1) + "/readings?" + query)
+            if history.get("meta", {}).get("next"):
+                raise RuntimeError("History is paginated; not displaying incomplete data")
+            result["history"] = parse_history(history.get("items"))
+            if not result["history"]:
+                result["history_problem"] = "No history returned for the requested period."
+        except Exception as exc:
+            result["history_problem"] = "Historical readings unavailable: " + type(exc).__name__
+    return result
+
+
+def main():
+    data = get_json(CATALOGUE)
+    if data.get("meta", {}).get("next"):
+        raise RuntimeError("Catalogue is paginated; extend the collector before publishing.")
+    stations = {str(s.get("stationReference")): s for s in data.get("items", [])}
+    missing = set(STATIONS) - stations.keys()
+    if missing:
+        raise RuntimeError("Catalogue missing expected stations: " + ", ".join(sorted(missing)))
+    since = datetime.now(timezone.utc) - timedelta(days=28)
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        futures = [executor.submit(collect_station, stations[sid], river, parameter, since) for sid, (river, parameter) in STATIONS.items()]
+        futures += [executor.submit(collect_hydrology, wid, river, label, guid, period, since)
+                    for wid, (river, label, guid) in HYDROLOGY.items() for period in (900, 86400)]
+        records = [f.result() for f in as_completed(futures)]
+    if not any(r["measurement"] for r in records):
+        raise RuntimeError("No observations retrieved; existing snapshot preserved.")
+    target = Path(__file__).parent / "data" / "snapshot.json"
+    if target.exists():
+        try:
+            records = retain_previous_on_error(records, json.loads(target.read_text(encoding="utf-8")))
+        except (OSError, ValueError, TypeError):
+            pass
+    snapshot = {"generated_at": datetime.now(timezone.utc).isoformat(), "source": "Environment Agency flood and river level data from the real-time data API (Beta)",
+                "licence": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/", "stations": sorted(records, key=lambda x: (x["river"], x["station"]))}
+    target.parent.mkdir(exist_ok=True)
+    temp = target.with_suffix(".tmp")
+    temp.write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")
+    temp.replace(target)
+    print(f"Saved {len(records)} measures; {sum(r['measurement'] is not None for r in records)} with readings to {target}")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as exc:
+        print(f"Snapshot not updated: {exc}", file=sys.stderr)
+        raise SystemExit(1)

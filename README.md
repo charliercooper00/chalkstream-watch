@@ -1,0 +1,62 @@
+# Chalkstream Watch
+
+A mobile-friendly environmental data prototype for exploring river conditions around Salisbury, with an experimental private fishing diary. It brings Environment Agency observations together for the Hampshire Avon, Nadder, Wylye, Bourne and Ebble and provides a foundation for a more fishing-focused product.
+
+**Status: prototype, not a safety service.** The public conditions view runs locally using a saved snapshot. The diary has been tested against a private Supabase project but is not ready for real personal records or public use. No public demo has been deployed.
+
+## What it demonstrates
+
+- A Python collector retrieves and validates station metadata, levels and flows from two Environment Agency APIs. Requests have bounded retries; earlier cached observations are labelled when a refresh fails.
+- A centrally generated JSON snapshot serves all visitors, avoiding separate requests to the upstream APIs for each user. Each observation retains its timestamp, units and source.
+- A responsive browser interface filters five rivers and plots 24-hour, seven-day or 28-day histories, including separate instantaneous and daily-mean flow series. Chart lines break across gaps; actual coverage is shown.
+- An experimental diary uses Supabase Auth, PostgreSQL row-level security and a per-user IndexedDB outbox. Favourites and diary entries are separate from the shared environmental snapshot. The code includes a database migration and isolation test script.
+
+## Architecture
+
+```text
+EA flood-monitoring + Hydrology APIs
+        │
+        ▼
+Python collector ── validation, retries, cache ──▶ public JSON snapshot
+                                                     │
+                                          static HTML / CSS / JavaScript
+                                                     │
+                       experimental diary: Supabase Auth + PostgreSQL RLS
+                                                     │
+                                         IndexedDB pending-trip outbox
+```
+
+The collector runs manually; no scheduled updates or database ingestion workflow have been deployed. The snapshot is a point-in-time example, not live data. The page reports when it was collected and each reading's observation time.
+
+## Run locally
+
+Requires Python 3.10+ and a modern browser. No Python packages are needed for the conditions view. From this project's directory:
+
+```sh
+test -f config.js || cp config.example.js config.js
+python3 -m http.server 8791 --bind 127.0.0.1
+```
+
+Open [http://127.0.0.1:8791/](http://127.0.0.1:8791/). The empty configuration keeps the private diary disabled while the conditions view remains available. A local web server is required; opening the HTML file directly is not supported. To refresh the snapshot, run `python3 collector.py` in a second terminal with internet access, then reload the page. The collector retains the previous snapshot if the overall run fails.
+
+For private development only, `config.js` can contain a **publishable** Supabase key and project URL. It is ignored by Git. Never put a secret or service-role key in browser-side code. Configure an isolated test project, disable public signup, apply the migration, configure email and redirects, and complete the security tests before use. The bundled Supabase JavaScript client is MIT licensed; see [its licence](vendor/SUPABASE-LICENSE).
+
+## Tests and current evidence
+
+```sh
+python3 -m unittest discover -s tests -v
+node --test tests/diary-core.test.mjs
+node --check app.js && node --check diary.mjs && node --check service-worker.js
+```
+
+The latest local run passed **14 Python collector tests** and **5 JavaScript queue tests**. The migration was applied to a Supabase test project; selected database checks denied another user's reads, inserts and deletes. A test account signed in, favourites were added and removed, and a Safari test simulated an application-level connection failure: queued test trips survived a reload and each appeared once in the database after reconnecting. Test records were removed afterwards. A GitHub Actions workflow runs the Python and JavaScript checks on pushes and pull requests.
+
+These results do **not** establish production security or complete offline support. A true network-loss test, expired-session and cross-device testing, two-account API tests and an invitation-email test are outstanding. Browser storage for unsent trips is unencrypted and relies on device security. Initial sign-in requires connectivity, favourites currently require connectivity, and synced trips are not cached for offline viewing. Editing, user-facing deletion, export, account deletion and email backups remain planned.
+
+## Data and limitations
+
+The included snapshot contains 18 selected measures from the EA flood-monitoring and Hydrology APIs, collected on 28 December 2026. Availability varies by gauge and gaps can occur; a missing reading is not evidence of safe or dry conditions. River level is gauge-relative and should not be directly compared across gauges. Flow and level are distinct quantities. Some readings are unchecked and can be revised. No independent scientific validation or water-quality inference has been performed.
+
+EA Hydrology returns some timestamps without an offset; the EA states its hydrological data are recorded in GMT year-round. The app interprets them as GMT and displays UK local time. The EA water day runs from 09:00 GMT to 09:00 GMT the next day; a daily mean is not an instantaneous reading. See the [EA GMT guidance](https://environment.data.gov.uk/support/faqs/275875350/275875667) and [water-day definition](https://environment.data.gov.uk/support/faqs/275875350/275875633).
+
+The app uses Environment Agency flood and river level data from the [real-time data API (Beta)](https://environment.data.gov.uk/flood-monitoring/doc/reference) and the [Hydrology API](https://environment.data.gov.uk/hydrology/doc/reference), under the [Open Government Licence v3](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). See [DATA_AUDIT.md](DATA_AUDIT.md) for station selection, source details and coverage, and [ROADMAP.md](ROADMAP.md) for planned work.
