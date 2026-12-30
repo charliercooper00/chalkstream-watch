@@ -86,7 +86,7 @@ button:disabled{opacity:.6}
 .help-box::backdrop{background:#17110fcc}
 .help-box .panel{margin:0;padding:.75rem}.help-box .big{margin:.9rem 0 .5rem}
 .help-box details{border-bottom:3px dotted var(--line)}.help-box summary{font-weight:700;padding:.7rem 0;cursor:pointer}.help-box details p{margin:0 0 .8rem}
-#help-close{width:100%;margin-top:1rem}
+#help-report,#help-close{width:100%;margin-top:1rem}
 .tour{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:none;overflow:hidden;touch-action:none;overscroll-behavior:contain}
 .tour::backdrop{background:none}
 .tour-spot{position:absolute;outline:4px solid var(--warn);box-shadow:0 0 0 200vmax #17110fcc}
