@@ -8,7 +8,7 @@
   <title>Chalkstream Watch</title>
   <script src="freshness.js" defer></script>
   <script src="app.js" defer></script>
-  <script type="module" src="diary.mjs?v=3"></script>
+  <script type="module" src="diary.mjs?v=4"></script>
 </head>
 <body>
   <header class="hero"><div class="wrap"><p class="eyebrow">Wiltshire and Hampshire rivers · environmental data prototype</p><h1>Chalkstream <em>Watch</em></h1><p>Explore river levels and flows from Environment Agency monitoring stations.</p></div></header>
@@ -32,8 +32,9 @@
           <form id="password-form" class="private-form"><label>Set or change password <input name="password" type="password" minlength="8" autocomplete="new-password" required></label><button>Save password</button><p id="password-status" role="status" aria-live="polite"></p></form>
           <h3>Favourite stations</h3><form id="favourite-form" class="private-form"><label>Station <select name="station" required></select></label><button>Add favourite</button></form><ul id="favourite-list"></ul>
           <h3>Log a fishing trip</h3><p class="muted">You can save a new trip offline on this device after signing in. Pending entries are stored on this device without encryption until synced. Avoid shared devices.</p>
-          <form id="trip-form" class="private-form"><label>Date <input name="fishing_date" type="date" required></label><label>River <select name="river" required><option>Hampshire Avon</option><option>Nadder</option><option>Wylye</option><option>Bourne</option><option>Ebble</option></select></label><label>Location <input name="location" maxlength="120"></label><label>Species <input name="species" maxlength="100"></label><label>Number caught <input name="catch_count" type="number" min="0" max="999" value="0" required></label><label>Method or fly <input name="method" maxlength="120"></label><label>Notes <textarea name="notes" maxlength="5000" rows="3"></textarea></label><button>Save trip</button></form>
+          <form id="trip-form" class="private-form"><label>Date <input name="fishing_date" type="date" required></label><label>Start time (optional) <input name="start_time" type="time"></label><label>Finish time (optional) <input name="end_time" type="time"></label><label>River <select name="river" required><option>Hampshire Avon</option><option>Nadder</option><option>Wylye</option><option>Bourne</option><option>Ebble</option><option>Test</option><option>Itchen</option></select></label><label>Location <input name="location" maxlength="120"></label><label>Species <input name="species" maxlength="100"></label><label>Number caught <input name="catch_count" type="number" min="0" max="999" value="0" required></label><label>Method or fly <input name="method" maxlength="120"></label><label>Notes <textarea name="notes" maxlength="5000" rows="3"></textarea></label><button>Save trip</button></form>
           <p id="queue-status" class="muted" role="status"></p><button id="sync-trips" type="button">Sync pending trips</button><ul id="trip-list"></ul>
+          <h3>Export your diary</h3><p class="muted">Download a copy of your trips. The JSON file also includes your favourites. Trips are not backed up automatically.</p><div class="export-row"><button id="export-csv" type="button">Export for a spreadsheet (CSV)</button> <button id="export-json" type="button">Export everything (JSON)</button></div>
         </div>
       </div>
     </section>

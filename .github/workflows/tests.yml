@@ -19,3 +19,18 @@ jobs:
       - run: python -m unittest discover -s tests -v
       - run: node --test tests/diary-core.test.mjs tests/freshness.test.mjs
       - run: node --check app.js && node --check freshness.js && node --check diary.mjs && node --check service-worker.js
+  database:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL with pgTAP
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q postgresql postgresql-contrib
+          version=$(ls /usr/lib/postgresql | sort -n | tail -1)
+          sudo apt-get install -y -q "postgresql-$version-pgtap"
+          sudo pg_ctlcluster "$version" main start || true
+          sudo -u postgres createuser --superuser "$USER"
+          createdb diary_test
+      - name: Check migrations and private access rules
+        run: PGDATABASE=diary_test supabase/tests/run_local.sh

@@ -40,3 +40,39 @@ export function openQueue() {
     };
   });
 }
+
+// Decide what a session check means. An expired login cannot be renewed without signal, which is
+// not the same as being signed out: the remembered owner can keep logging trips on this device.
+export function sessionState({session, error}, remembered) {
+  if (session?.user) return {user: session.user, live: true};
+  const networkFailure = error && (error.name === 'AuthRetryableFetchError' || error.status === 0);
+  if (networkFailure && remembered) return {user: remembered, live: false};
+  return {user: null, live: false};
+}
+
+export function tripFromForm(fields, id, userId) {
+  return {
+    id, user_id: userId, fishing_date: fields.fishing_date,
+    // Local UK clock times. Optional, so they are null rather than guessed when left blank.
+    start_time: fields.start_time || null, end_time: fields.end_time || null,
+    river: fields.river, location: fields.location, species: fields.species,
+    catch_count: Number(fields.catch_count), method: fields.method, notes: fields.notes,
+  };
+}
+
+const COLUMNS = ['fishing_date', 'start_time', 'end_time', 'river', 'location', 'species', 'catch_count', 'method', 'notes', 'synced'];
+export function tripsToCsv(trips) {
+  const cell = value => { const text = value == null ? '' : String(value); return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text; };
+  // The leading mark makes Excel read accented characters correctly.
+  return '\uFEFF' + [COLUMNS, ...trips.map(trip => COLUMNS.map(name => trip[name]))].map(row => row.map(cell).join(',')).join('\r\n') + '\r\n';
+}
+
+// The API returns at most 1,000 rows per request, so read until a short page arrives.
+export async function readAll(readPage, size = 1000) {
+  const rows = [];
+  for (;;) {
+    const page = await readPage(rows.length, rows.length + size - 1);
+    rows.push(...page);
+    if (page.length < size) return rows;
+  }
+}

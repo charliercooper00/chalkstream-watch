@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { syncPending } from '../diary-core.mjs';
+import { readAll, sessionState, syncPending, tripFromForm, tripsToCsv } from '../diary-core.mjs';
 
 function memoryStore(items) {
   return {items: [...items], async forUser(id) { return this.items.filter(x => x.user_id === id); }, async remove(id) { this.items = this.items.filter(x => x.id !== id); }};
@@ -33,4 +33,32 @@ test('an interrupted batch keeps the failed entry and all later entries', async 
   await syncPending(store,'A',async trip => sent.push(trip.id));
   assert.deepEqual(sent,['b','c']);
   assert.equal(store.items.length,0);
+});
+
+const owner = {id: 'A', email: 'a@example.test'};
+test('an expired login without signal keeps the remembered owner', () => {
+  const error = {name: 'AuthRetryableFetchError', status: 0};
+  assert.deepEqual(sessionState({session: null, error}, owner), {user: owner, live: false});
+  assert.equal(sessionState({session: null, error}, null).user, null);
+});
+test('a rejected or absent login does not keep the remembered owner', () => {
+  assert.equal(sessionState({session: null, error: {name: 'AuthApiError', status: 400}}, owner).user, null);
+  assert.equal(sessionState({session: null, error: null}, owner).user, null);
+});
+test('a confirmed login wins over the remembered owner', () => {
+  assert.deepEqual(sessionState({session: {user: {id: 'B'}}, error: null}, owner), {user: {id: 'B'}, live: true});
+});
+test('blank trip times are stored as missing, not midnight', () => {
+  const trip = tripFromForm({fishing_date: '2026-06-01', river: 'Test', start_time: '', end_time: '21:15', catch_count: '2'}, 'id', 'A');
+  assert.equal(trip.start_time, null); assert.equal(trip.end_time, '21:15'); assert.equal(trip.catch_count, 2);
+});
+test('CSV export keeps commas, quotes and line breaks inside one cell', () => {
+  const csv = tripsToCsv([{fishing_date: '2026-06-01', river: 'Test', catch_count: 0, notes: 'Said "hello",\nthen left', synced: true}]);
+  assert.ok(csv.startsWith('\uFEFFfishing_date,'));
+  assert.ok(csv.endsWith('2026-06-01,,,Test,,,0,,"Said ""hello"",\nthen left",true\r\n'));
+});
+test('export reads every page of a long diary', async () => {
+  const rows = Array.from({length: 2500}, (_, i) => i);
+  assert.equal((await readAll(async (from, to) => rows.slice(from, to + 1))).length, 2500);
+  assert.equal((await readAll(async (from, to) => rows.slice(0, 1000).slice(from, to + 1))).length, 1000);
 });

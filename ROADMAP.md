@@ -9,20 +9,19 @@ The [public page](https://charliercooper00.github.io/chalkstream-watch/) shows 2
 - A Python collector runs hourly in GitHub Actions and publishes a JSON snapshot with the site on GitHub Pages. No database is involved.
 - Levels and flows can be charted over 24 hours, 7 days or 28 days. The Avon, Nadder and Bourne also have daily mean flows.
 - If a gauge cannot be refreshed, its last reading is kept and labelled. The page warns when the whole snapshot is more than six hours old.
-- A web app manifest and service worker let the page be added to a home screen and opened from a saved copy when offline. This has not yet been tested on a real phone.
+- A web app manifest and service worker let the page be added to a home screen and opened from a saved copy when offline. This works on a real phone.
 
 ## Built but switched off: private diary
 
-The code covers sign-in, favourite stations and a trip log, backed by Supabase. Trips saved offline wait in an IndexedDB outbox and sync later. The published site keeps all of this disabled.
+The code covers sign-in, favourite stations and a trip log, backed by Supabase. Trips saved offline wait in an IndexedDB outbox and sync later, even if the login expired in the meantime. Trips can be deleted and exported. The published site keeps all of this disabled.
 
 [The migration](supabase/migrations/202612280001_private_diary.sql) creates `profiles`, `favourites` and `fishing_trips`. Row-level security limits each account to its own rows. It has been applied to a test project with public sign-up turned off, where selected cross-user checks passed.
 
 To finish before anyone uses it for real records:
 
-- Let trips be logged offline after a login has expired. At present the session check fails and the form does not appear.
-- Add the Test and Itchen to the diary's river list and the matching database rule.
-- Test real network loss, several devices, invitation emails and two accounts through the API.
-- Add trip editing and deletion, data export and account deletion.
+- Apply [the second migration](supabase/migrations/202612300001_trip_times_and_rivers.sql) to the test project. It adds the Test and Itchen and optional trip times.
+- Test real network loss on a phone, several devices, invitation emails and two accounts through the API.
+- Add trip editing and account deletion.
 - Set up an email sender for invitations and password resets. Supabase's built-in email service is not suitable for inviting people outside the project team.
 
 ## Next, once the diary is reliable

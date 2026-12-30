@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(8);
+select plan(16);
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values ('00000000-0000-0000-0000-000000000001', 'authenticated', 'authenticated', 'a@example.test', '', now(), now()),
        ('00000000-0000-0000-0000-000000000002', 'authenticated', 'authenticated', 'b@example.test', '', now(), now());
@@ -19,6 +19,17 @@ select throws_ok($$insert into public.favourites (user_id,station_key) values ('
 select is_empty($$delete from public.fishing_trips returning id$$, 'A cannot delete B trips');
 select is_empty($$delete from public.favourites returning station_key$$, 'A cannot delete B favourites');
 select throws_ok($$update public.fishing_trips set notes = 'changed'$$, '42501', null, 'trip updates are not granted');
+-- A can use their own diary, including the newer rivers and optional times.
+select lives_ok($$insert into public.fishing_trips (id,user_id,fishing_date,river,start_time,end_time) values ('10000000-0000-0000-0000-000000000003','00000000-0000-0000-0000-000000000001','2026-06-01','Test','18:30','21:15')$$, 'A can log a timed trip on the Test');
+select lives_ok($$insert into public.fishing_trips (id,user_id,fishing_date,river) values ('10000000-0000-0000-0000-000000000004','00000000-0000-0000-0000-000000000001','2026-06-02','Itchen')$$, 'A can log an Itchen trip without times');
+select throws_ok($$insert into public.fishing_trips (id,user_id,fishing_date,river) values ('10000000-0000-0000-0000-000000000005','00000000-0000-0000-0000-000000000001','2026-06-02','Thames')$$, '23514', null, 'unlisted rivers are rejected');
+select is((select count(*) from public.fishing_trips), 2::bigint, 'A reads only their own trips');
+select isnt_empty($$delete from public.fishing_trips where id = '10000000-0000-0000-0000-000000000003' returning id$$, 'A can delete their own trip');
+select is_empty($$delete from public.fishing_trips where id = '10000000-0000-0000-0000-000000000002' returning id$$, 'A cannot delete B trip by its id');
+reset role;
+select is((select count(*) from public.fishing_trips where user_id = '00000000-0000-0000-0000-000000000002'), 1::bigint, 'B trip is untouched');
+set local role anon;
+select throws_ok($$select * from public.fishing_trips$$, '42501', null, 'signed-out visitors cannot read trips');
 reset role;
 select * from finish();
 rollback;
