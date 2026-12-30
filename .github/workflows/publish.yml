@@ -32,6 +32,17 @@ jobs:
       - name: Collect readings
         # If this fails, nothing is deployed and the site keeps its previous snapshot.
         run: python3 collector.py
+      - name: Report gauges that could not be refreshed
+        run: |
+          python3 - <<'PY'
+          import json
+          stations = json.load(open("data/snapshot.json"))["stations"]
+          failed = [f"{s['river']} {s['station_id']} {s.get('statistic') or s['parameter']}: {s.get('problem') or s.get('history_problem')}"
+                    for s in stations if s.get("problem") or s.get("history_problem")]
+          print(f"{len(stations) - len(failed)} of {len(stations)} measures fully refreshed.")
+          if failed:
+              print(f"::warning title={len(failed)} of {len(stations)} measures not fully refreshed::" + "%0A".join(failed))
+          PY
       - name: Assemble the site
         # Only listed files are published. The example configuration keeps the private diary switched off.
         run: |
