@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from collector import choose_measure, parse_reading, parse_history, parse_hydrology, collect_station, collect_hydrology, retain_previous_on_error, get_json
+from collector import missing_station, choose_measure, parse_reading, parse_history, parse_hydrology, collect_station, collect_hydrology, retain_previous_on_error, get_json
 
 
 class CollectorTests(unittest.TestCase):
@@ -58,6 +58,7 @@ class CollectorTests(unittest.TestCase):
         self.assertEqual(result["measurement"]["value"],1)
         self.assertEqual(result["history"],[{"value":1}])
         self.assertIn("earlier cached",result["problem"])
+        self.assertTrue(result["measurement_cached"])
         self.assertIn("earlier cached",result["history_problem"])
 
     def test_transient_timeout_is_retried_with_backoff(self):
@@ -88,6 +89,11 @@ class CollectorTests(unittest.TestCase):
         with patch("collector.urlopen", side_effect=[error, io.BytesIO(b'{}')]), patch("collector.time.sleep") as sleep:
             self.assertEqual(get_json("https://environment.data.gov.uk/test"), {})
         sleep.assert_called_once_with(30)
+
+    def test_missing_station_is_shown_as_unavailable(self):
+        record = missing_station("E13810", "Test", "level")
+        self.assertEqual((record["river"], record["measurement"], record["history"]), ("Test", None, []))
+        self.assertIn("not found", record["problem"])
 
     def test_failed_history_does_not_restore_different_measure(self):
         old = {"stations": [{"station_id":"1", "parameter":"level", "measure_id":"old", "history":[{"value":1}]}]}

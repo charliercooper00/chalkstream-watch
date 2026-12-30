@@ -19,8 +19,10 @@ STATIONS = {
     "43157": ("Bourne", "level"), "43158": ("Bourne", "level"),
     "43120": ("Ebble", "level"), "43177": ("Ebble", "level"),
     "432310": ("Wylye", "flow"), "432520": ("Ebble", "flow"),
+    "E13810": ("Test", "level"), "E13363": ("Test", "level"), "3327SE": ("Test", "flow"),
+    "3101SE": ("Itchen", "level"), "E12430": ("Itchen", "level"), "E12446": ("Itchen", "flow"),
 }
-CATALOGUE = BASE + "id/stations?lat=51.07&long=-1.80&dist=35&_limit=1000"
+CATALOGUE = BASE + "id/stations?lat=51.07&long=-1.60&dist=50&_limit=1000"
 HYDROLOGY = {
     "432130": ("Hampshire Avon", "Amesbury", "ea442d7a-f666-450a-a04f-449b7aec9edb"),
     "432210": ("Nadder", "Wilton", "439b85d9-21c4-4ae9-839f-5b31d1625aba"),
@@ -35,7 +37,7 @@ def get_json(url):
     req = Request(url, headers={"User-Agent": "ChalkstreamWatch/0.1 environmental portfolio", "Accept": "application/json"})
     for attempt in range(3):
         try:
-            with urlopen(req, timeout=25) as response:
+            with urlopen(req, timeout=60) as response:
                 return json.load(response)
         except (HTTPError, URLError, TimeoutError, ConnectionError) as exc:
             transient = (isinstance(exc, HTTPError) and exc.code in (408, 429, 500, 502, 503, 504)) or (not isinstance(exc, HTTPError))
@@ -140,11 +142,19 @@ def retain_previous_on_error(records, previous):
         old = saved.get(key(record), {})
         if record.get("problem") and record.get("measurement") is None and old.get("measurement"):
             record["measurement"] = old["measurement"]
+            record["measurement_cached"] = True
             record["problem"] += "; showing earlier cached observation"
         if record.get("history_problem") and not record.get("history") and old.get("history"):
             record["history"] = old["history"]
             record["history_problem"] += "; showing earlier cached history"
     return records
+
+
+def missing_station(station_id, river, parameter):
+    """One withdrawn gauge should show as unavailable, not stop every other river updating."""
+    return {"river": river, "station_id": station_id, "station": "Station " + station_id, "parameter": parameter,
+            "measurement": None, "problem": "Station not found in the Environment Agency catalogue.",
+            "history": [], "history_problem": "No history available."}
 
 
 def collect_station(station, river, parameter, since=None):
@@ -185,13 +195,16 @@ def main():
     stations = {str(s.get("stationReference")): s for s in data.get("items", [])}
     missing = set(STATIONS) - stations.keys()
     if missing:
-        raise RuntimeError("Catalogue missing expected stations: " + ", ".join(sorted(missing)))
+        print("Catalogue missing expected stations: " + ", ".join(sorted(missing)), file=sys.stderr)
+    if missing == set(STATIONS):
+        raise RuntimeError("Catalogue contains none of the expected stations.")
     since = datetime.now(timezone.utc) - timedelta(days=28)
     with ThreadPoolExecutor(max_workers=2) as executor:
-        futures = [executor.submit(collect_station, stations[sid], river, parameter, since) for sid, (river, parameter) in STATIONS.items()]
+        futures = [executor.submit(collect_station, stations[sid], river, parameter, since) for sid, (river, parameter) in STATIONS.items() if sid in stations]
         futures += [executor.submit(collect_hydrology, wid, river, label, guid, period, since)
                     for wid, (river, label, guid) in HYDROLOGY.items() for period in (900, 86400)]
         records = [f.result() for f in as_completed(futures)]
+    records += [missing_station(sid, *STATIONS[sid]) for sid in missing]
     if not any(r["measurement"] for r in records):
         raise RuntimeError("No observations retrieved; existing snapshot preserved.")
     target = Path(__file__).parent / "data" / "snapshot.json"
@@ -204,7 +217,7 @@ def main():
                 "licence": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/", "stations": sorted(records, key=lambda x: (x["river"], x["station"]))}
     target.parent.mkdir(exist_ok=True)
     temp = target.with_suffix(".tmp")
-    temp.write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")
+    temp.write_text(json.dumps(snapshot, separators=(",", ":")) + "\n", encoding="utf-8")
     temp.replace(target)
     print(f"Saved {len(records)} measures; {sum(r['measurement'] is not None for r in records)} with readings to {target}")
 

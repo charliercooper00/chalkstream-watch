@@ -1,4 +1,4 @@
-# Salisbury rivers: initial data audit
+# Wiltshire and Hampshire rivers: initial data audit
 
 Checked 28 December 2026. This is an initial audit of the Environment Agency (EA) flood-monitoring API, not a complete survey of all hydrology, pollution or ecological datasets.
 
@@ -11,6 +11,10 @@ The EA provides this beta API under the Open Government Licence v3, without regi
 | Wylye | South Newton 43111; Brixton Deverill 43116 | Brixton Deverill 432310 | Two levels and flow returned observations |
 | Bourne | Tidworth Manor Bridge 43157; Idmiston 43158 | Salisbury Bourne WISKI 432420 (EA Hydrology) | Level, 15-minute flow and daily mean flow returned observations |
 | Ebble | Nunton Bridge 43120; Ebbesbourne Wake 43177 | Nunton Bridge 432520 | Two levels and flow returned observations |
+| Test (added 30 December) | Wherwell E13810; Longbridge E13363 | Testwood 3327SE | See below |
+| Itchen (added 30 December) | Easton 3101SE; Allbrook weir E12430 | Allbrook and Highbridge summed flow E12446 | See below |
+
+The Test and Itchen gauges come from the EA flood-monitoring API's "Test and Itchen" catchment. The Test level gauges are on the main river rather than its side channels. The Itchen flow is the EA's own sum for the Allbrook and Highbridge channels, not a figure calculated here. The private diary's river list and database rule still cover only the original five rivers.
 
 The 2026-12-28 14:25 UTC refresh returned latest readings and nonempty histories for all 18 selected measures: ten EA flood-monitoring levels, two EA flood-monitoring flows and six EA Hydrology flows. The earlier 14:19 refresh had a missing latest value and five timed-out histories. All readings retain their own timestamps; a nonempty history does not imply gap-free coverage.
 

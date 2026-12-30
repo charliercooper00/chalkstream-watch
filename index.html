@@ -3,16 +3,24 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#143d38">
-  <meta name="description" content="A prototype for exploring monitoring station readings on the five Salisbury rivers.">
-  <link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="diary.css">
+  <meta name="description" content="A prototype for exploring monitoring station readings on Wiltshire and Hampshire chalkstreams.">
+  <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/icon-180.png"><link rel="icon" type="image/png" href="icons/icon-192.png"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="diary.css">
   <title>Chalkstream Watch</title>
+  <script src="freshness.js" defer></script>
   <script src="app.js" defer></script>
   <script type="module" src="diary.mjs?v=3"></script>
 </head>
 <body>
-  <header class="hero"><div class="wrap"><p class="eyebrow">Salisbury rivers · environmental data prototype</p><h1>Chalkstream <em>Watch</em></h1><p>Explore river levels and flows from Environment Agency monitoring stations.</p></div></header>
+  <header class="hero"><div class="wrap"><p class="eyebrow">Wiltshire and Hampshire rivers · environmental data prototype</p><h1>Chalkstream <em>Watch</em></h1><p>Explore river levels and flows from Environment Agency monitoring stations.</p></div></header>
   <main class="wrap">
     <div class="notice"><strong>For information, not safety decisions.</strong> Observations can be delayed or unavailable. River levels at a gauge do not describe every part of a river.</div>
+    <section aria-labelledby="river-heading"><div class="section-heading"><div><p class="eyebrow">Explore the catchment</p><h2 id="river-heading">Choose a river</h2></div><p id="updated" class="muted" role="status">Loading snapshot…</p></div>
+      <p id="snapshot-warning" class="snapshot-warning" role="status" hidden></p>
+      <div class="filters" role="group" aria-label="Filter by river" id="filters"></div>
+      <p class="intro">Showing the latest available observation for each selected gauge. Each reading has its own observation time.</p>
+      <fieldset class="window-select"><legend>History window</legend><label><input type="radio" name="history-window" value="1"> 24 hours</label><label><input type="radio" name="history-window" value="7" checked> 7 days</label><label><input type="radio" name="history-window" value="28"> 28 days</label></fieldset>
+      <div id="results" class="grid" aria-live="polite"></div>
+    </section>
     <section class="private-section" aria-labelledby="diary-heading">
       <p class="eyebrow">Your fishing</p><h2 id="diary-heading">Diary and favourites</h2>
       <p id="private-status" class="muted" role="status">Checking account setup…</p>
@@ -28,12 +36,6 @@
           <p id="queue-status" class="muted" role="status"></p><button id="sync-trips" type="button">Sync pending trips</button><ul id="trip-list"></ul>
         </div>
       </div>
-    </section>
-    <section aria-labelledby="river-heading"><div class="section-heading"><div><p class="eyebrow">Explore the catchment</p><h2 id="river-heading">Choose a river</h2></div><p id="updated" class="muted" role="status">Loading snapshot…</p></div>
-      <div class="filters" role="group" aria-label="Filter by river" id="filters"></div>
-      <p class="intro">Showing the latest available observation for each selected gauge. Each reading has its own observation time.</p>
-      <fieldset class="window-select"><legend>History window</legend><label><input type="radio" name="history-window" value="1"> 24 hours</label><label><input type="radio" name="history-window" value="7" checked> 7 days</label><label><input type="radio" name="history-window" value="28"> 28 days</label></fieldset>
-      <div id="results" class="grid" aria-live="polite"></div>
     </section>
     <section class="about"><h2>About these readings</h2><p>Water level is measured relative to a gauge datum, so levels at different stations are not directly comparable. Flow is a volume per second; flow and level can come from different gauges. Daily mean flows are separate from 15-minute instantaneous readings.</p><p>The EA records Hydrology timestamps in GMT year-round. Daily means cover a water day starting at 09:00 GMT.</p><p>Measurements may be delayed, revised or unchecked. A missing reading does not mean the river is dry or safe. This early prototype does not yet include forecasts or water quality.</p></section>
   </main>

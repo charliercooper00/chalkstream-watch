@@ -1,0 +1,59 @@
+name: Collect and publish
+# Collects river readings and publishes the public conditions page to GitHub Pages.
+# Snapshots are published as a site artifact and are never committed to the repository.
+on:
+  schedule:
+    - cron: '17 * * * *' # Away from the top of the hour, when GitHub is busiest.
+  push: # Every branch checks that collection works; only main is published.
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Start from the last published snapshot
+        # The collector reuses earlier readings, clearly labelled, when a gauge cannot be refreshed.
+        run: |
+          SITE="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}"
+          if curl -fsSL --retry 2 --max-time 60 "$SITE/data/snapshot.json" -o /tmp/previous.json && python3 -m json.tool /tmp/previous.json > /dev/null; then
+            cp /tmp/previous.json data/snapshot.json
+          else
+            echo "No published snapshot yet; using the copy in the repository."
+          fi
+      - name: Collect readings
+        # If this fails, nothing is deployed and the site keeps its previous snapshot.
+        run: python3 collector.py
+      - name: Assemble the site
+        # Only listed files are published. The example configuration keeps the private diary switched off.
+        run: |
+          mkdir -p _site/data
+          cp index.html styles.css diary.css freshness.js app.js diary.mjs diary-core.mjs service-worker.js manifest.webmanifest _site/
+          cp -r icons vendor _site/
+          cp config.example.js _site/config.js
+          cp data/snapshot.json _site/data/
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

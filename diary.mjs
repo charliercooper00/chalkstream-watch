@@ -73,7 +73,6 @@ async function start() {
   client = createClient(config.supabaseUrl, config.publishableKey);
   queue = await openQueue();
   $('account-area').hidden = false;
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./service-worker.js').catch(() => status('Offline app setup failed; keep this page open when offline.'));
   try {
     const snapshot = await (await fetch('data/snapshot.json')).json();
     const select = $('favourite-form').elements.station;

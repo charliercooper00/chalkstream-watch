@@ -1,9 +1,10 @@
 "use strict";
-const RIVERS = ["All", "Hampshire Avon", "Nadder", "Wylye", "Bourne", "Ebble"];
-const elements = {filters: document.getElementById("filters"), results: document.getElementById("results"), updated: document.getElementById("updated")};
+const RIVERS = ["All", "Hampshire Avon", "Nadder", "Wylye", "Bourne", "Ebble", "Test", "Itchen"];
+const elements = {filters: document.getElementById("filters"), results: document.getElementById("results"), updated: document.getElementById("updated"), warning: document.getElementById("snapshot-warning")};
 let snapshot = null;
 let selected = "All";
 let chartDays = 7;
+let loadedAt = 0;
 function el(tag, text, className) { const node = document.createElement(tag); if (text != null) node.textContent = text; if (className) node.className = className; return node; }
 function dateText(value) { const date = new Date(value); return Number.isNaN(date.valueOf()) ? "Unknown time" : date.toLocaleString("en-GB", {dateStyle:"medium", timeStyle:"short", timeZone:"Europe/London"}) + " UK"; }
 // EA Hydrology timestamps without an offset are documented as GMT year-round.
@@ -33,9 +34,9 @@ function historyChart(station, days) {
 function card(station) {
   const node = el("article", null, "card"); node.stationData = station; const top = el("div", null, "card-top"); const title = el("div");
   title.append(el("div", station.river, "river"), el("h3", station.station));
-  const reading = station.measurement; const ageHours = reading ? (Date.now() - chartTime(reading.observed_at, station)) / 3600000 : NaN;
-  const status = !reading ? "Unavailable" : !Number.isFinite(ageHours) || ageHours < -0.25 ? "Time uncertain" : ageHours > 48 ? "Over 48h old" : "Reported";
-  top.append(title, el("span", status, "badge " + (!reading ? "missing" : status !== "Reported" ? "stale" : ""))); node.append(top);
+  const reading = station.measurement;
+  const status = Freshness.reading(station, reading ? chartTime(reading.observed_at, station) : NaN, Date.now());
+  top.append(title, el("span", status.label, "badge " + status.kind)); node.append(top);
   const value = el("p", null, "value"); value.textContent = reading ? String(reading.value) + " " : "— "; value.append(el("small", reading ? (station.unit === "m3/s" ? "m³/s" : station.unit) : "no reading")); node.append(value);
   node.append(el("p", station.statistic === "daily mean" ? "Daily mean flow · EA Hydrology archive" : station.source ? "15-minute flow · EA Hydrology" : station.parameter === "flow" ? "Flow rate" : "River level"));
   node.append(el("p", reading ? (station.statistic === "daily mean" ? "Water day begins " : "Observed ") + sourceTime(reading.observed_at,station) : (station.problem || "No reading returned"), "muted"));
@@ -51,9 +52,13 @@ function render() {
   const records = snapshot.stations.filter(s => selected === "All" || s.river === selected);
   elements.results.replaceChildren(...records.map(card)); if (!records.length) elements.results.append(el("p", "No stations available for this river."));
 }
+function showWarning() { const text = Freshness.snapshotWarning(snapshot.generated_at, Date.now()); elements.warning.textContent = text; elements.warning.hidden = !text; }
 async function init() {
-  try { const response = await fetch("data/snapshot.json", {cache:"no-cache"}); if (!response.ok) throw new Error("Snapshot not available"); const data=await response.json(); if (!Array.isArray(data.stations)) throw new Error("Invalid snapshot"); snapshot=data; elements.updated.textContent="Snapshot collected " + dateText(data.generated_at) + "; readings may be older."; render(); }
-  catch (error) {elements.updated.textContent="Data unavailable"; elements.results.replaceChildren(el("p", "The monitoring snapshot could not be loaded. Please try again later."));}
+  try { const response = await fetch("data/snapshot.json", {cache:"no-cache"}); if (!response.ok) throw new Error("Snapshot not available"); const data=await response.json(); if (!Array.isArray(data.stations)) throw new Error("Invalid snapshot"); const changed = snapshot?.generated_at !== data.generated_at; snapshot=data; loadedAt=Date.now(); elements.updated.textContent="Snapshot collected " + dateText(data.generated_at) + "; readings may be older."; showWarning(); if (changed) render(); }
+  catch (error) { if (snapshot) { showWarning(); return; } elements.updated.textContent="Data unavailable"; elements.results.replaceChildren(el("p", "The monitoring snapshot could not be loaded. Please try again later."));}
 }
 init();
+// An app opened from the home screen can resume without reloading, so check again when it returns.
+document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - loadedAt > 600000) init(); });
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("./service-worker.js").catch(() => {});
 document.querySelectorAll("[name=history-window]").forEach(button => button.addEventListener("change", event => { chartDays=Number(event.target.value); document.querySelectorAll(".card").forEach(node => { const details=node.querySelector("details"); if(details && node.stationData) details.querySelector(".history").replaceWith(historyChart(node.stationData,chartDays)); }); }));
