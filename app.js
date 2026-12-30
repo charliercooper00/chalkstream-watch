@@ -125,7 +125,7 @@ function sewagePanel(river) {
   if (list.children.length) node.append(list);
   node.append(el("p", `${record.watched} storm overflow${record.watched === 1 ? "" : "s"} watched on this river and its streams${record.offline ? `, and ${record.offline} not reporting` : ""}. Checked ${shortTime(record.checked)}.`));
   node.append(el("p", "This does not show how much came out, or whether the water is clean or safe. Farm runoff and treated wastewater are not covered.", "muted"));
-  const link = el("a", `${record.company}'s live map`); link.href = record.company === "Southern Water" ? "https://www.southernwater.co.uk/rivers-and-seas-watch" : "https://www.wessexwater.co.uk/coast-and-rivers-watch"; link.target = "_blank"; link.rel = "noopener noreferrer"; node.append(link);
+  const link = el("a", `${record.company}'s live map`); link.href = record.company === "Southern Water" ? "https://www.southernwater.co.uk/rivers-and-seas-watch" : "https://www.wessexwater.co.uk/coast-and-rivers-watch-map"; link.target = "_blank"; link.rel = "noopener noreferrer"; node.append(link);
   return node;
 }
 const shortTime = value => new Date(value).toLocaleString("en-GB", {weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London"});
