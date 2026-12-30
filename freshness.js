@@ -67,5 +67,20 @@ globalThis.Freshness = (() => {
     return {likely: `Likely to rise by ${day}`, slight: `May rise a little by ${day}`, quiet: `No real rise expected by ${day}`}[outlook.label] || "";
   }
 
-  return {reading, snapshotWarning, trend, height, rainOutlook, riverOutlook};
+  // What the storm overflows on a river have done lately. A discharge that was running when last checked may have
+  // stopped since, and "none reported" is not a promise of clean water, so neither is said more strongly than that.
+  const RECENT_HOURS = 48;
+  function sewage(river, now) {
+    if (!river || !(river.watched + river.offline)) return null;
+    const checked = Date.parse(river.checked), written = river.updated ? Date.parse(river.updated) : checked;
+    if (now - checked > 24 * HOUR || checked - written > 24 * HOUR) return {text: "no recent information", kind: "unknown", running: [], stopped: []};
+    const running = river.events.filter(event => !event.end), stopped = river.events.filter(event => event.end && now - Date.parse(event.end) <= RECENT_HOURS * HOUR);
+    const count = n => `${n} overflow${n === 1 ? "" : "s"}`;
+    if (running.length) return {text: `${count(running.length)} discharging ${now - checked > 3 * HOUR ? "when last checked" : "now"}`, kind: "running", running, stopped};
+    if (stopped.length) return {text: `${count(stopped.length)} discharged in the last 2 days`, kind: "recent", running, stopped};
+    if (!river.watched) return {text: "monitors offline", kind: "unknown", running, stopped};
+    return {text: "no discharges reported in the last 2 days", kind: "none", running, stopped};
+  }
+
+  return {reading, snapshotWarning, trend, height, rainOutlook, riverOutlook, sewage};
 })();

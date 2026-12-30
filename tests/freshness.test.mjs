@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../freshness.js';
 
-const {reading, snapshotWarning, trend, height, rainOutlook, riverOutlook} = globalThis.Freshness;
+const {reading, snapshotWarning, trend, height, rainOutlook, riverOutlook, sewage} = globalThis.Freshness;
 const now = Date.parse('2026-12-28T12:00:00Z'), hoursAgo = h => now - h * 3600000;
 const gauge = {measurement: {value: 1}}, daily = {measurement: {value: 1}, statistic: 'daily mean'};
 
@@ -59,4 +59,16 @@ test('a river outlook names its day and disappears when that day comes', () => {
   assert.equal(riverOutlook(outlook, '2026-12-30'), 'Likely to rise by Saturday');
   assert.equal(riverOutlook(outlook, '2027-01-02'), '');
   assert.equal(riverOutlook(undefined, '2026-12-30'), '');
+});
+
+test('sewage wording follows what was reported and how long ago', () => {
+  const hour = h => new Date(hoursAgo(h)).toISOString(), river = (events, more) => ({watched: 3, offline: 0, checked: hour(1), updated: hour(1), events, ...more});
+  assert.equal(sewage(river([{end: null, start: hour(2)}]), now).text, '1 overflow discharging now');
+  assert.equal(sewage(river([{end: null, start: hour(9)}], {checked: hour(5)}), now).text, '1 overflow discharging when last checked');
+  assert.equal(sewage(river([{end: hour(20)}, {end: hour(30)}, {end: hour(60)}]), now).text, '2 overflows discharged in the last 2 days');
+  assert.equal(sewage(river([{end: hour(60)}]), now).kind, 'none');
+  assert.equal(sewage(river([], {watched: 0, offline: 3}), now).text, 'monitors offline');
+  assert.equal(sewage(river([], {checked: hour(30)}), now).kind, 'unknown');
+  assert.equal(sewage(river([], {updated: hour(40)}), now).kind, 'unknown');
+  assert.equal(sewage(undefined, now), null);
 });

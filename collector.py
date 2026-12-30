@@ -12,6 +12,7 @@ from urllib.parse import urlparse, urlencode
 from urllib.request import Request, urlopen
 
 from outlook import add_outlooks
+from sewage import collect_sewage
 
 BASE = "https://environment.data.gov.uk/flood-monitoring/"
 STATIONS = {
@@ -40,7 +41,7 @@ RAIN_POINTS = {
 
 
 def get_json(url):
-    if urlparse(url).hostname not in ("environment.data.gov.uk", "api.open-meteo.com"):
+    if urlparse(url).hostname not in ("environment.data.gov.uk", "api.open-meteo.com", "services.arcgis.com", "services-eu1.arcgis.com"):
         raise ValueError("Unexpected API host")
     url = url.replace("http://", "https://", 1)
     req = Request(url, headers={"User-Agent": "ChalkstreamWatch/0.1 environmental portfolio", "Accept": "application/json"})
@@ -290,8 +291,9 @@ def main():
     except Exception as exc:  # An extra, so a fault here must not stop the readings.
         print("River outlook unavailable: " + type(exc).__name__, file=sys.stderr)
         outlook = {}
+    sewage = collect_sewage(previous.get("sewage"), get_json)
     snapshot = {"generated_at": datetime.now(timezone.utc).isoformat(), "source": "Environment Agency flood and river level data from the real-time data API (Beta)",
-                "licence": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/", "stations": sorted(records, key=lambda x: (x["river"], x["station"])), "rain": rain, "outlook": outlook}
+                "licence": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/", "stations": sorted(records, key=lambda x: (x["river"], x["station"])), "rain": rain, "outlook": outlook, "sewage": sewage}
     target.parent.mkdir(exist_ok=True)
     temp = target.with_suffix(".tmp")
     temp.write_text(json.dumps(snapshot, separators=(",", ":")) + "\n", encoding="utf-8")
@@ -299,6 +301,7 @@ def main():
     print(f"Saved {len(records)} measures; {sum(r['measurement'] is not None for r in records)} with readings to {target}")
     print("Rain (mm): " + ("; ".join(f"{river} " + ", ".join(f"{d['date'][5:]} {d['mm']}" for d in days) for river, days in rain["rivers"].items()) if rain else "none"))
     print("Outlook: " + ("; ".join(f"{river} {o['label']} by {o['by']} ({o['change']:+})" for river, o in outlook.items()) or "none"))
+    print("Sewage: " + "; ".join(f"{river} {len(s['events'])} in a week, {s['watched']} watched, {s['offline']} offline" for river, s in sewage.items()))
     print("Time of year: " + "; ".join(f"{r['station']} {r['season']['label']}" for r in records if r.get("season")))
 
 

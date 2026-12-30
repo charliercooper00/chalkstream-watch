@@ -112,13 +112,31 @@ function rainForecast(river) {
   if (Date.now() - Date.parse(rain.made_at) > 86400000) box.append(el("p", "Forecast from " + dateText(rain.made_at), "badge"));
   return box;
 }
+// Storm overflows on this river. Closed, it is one line; opened, it lists which and when.
+function sewagePanel(river) {
+  const record = snapshot.sewage?.[river], state = Freshness.sewage(record, Date.now()); if (!state) return null;
+  const node = el("details", null, "sewage"), summary = el("summary"), line = el("span"); line.append(el("b", "Sewage: "), state.text);
+  if (state.kind === "running" || state.kind === "recent") node.classList.add(state.kind);
+  summary.append(line); node.append(summary); node.open = openSewage.has(river); node.addEventListener("toggle", () => { if (node.open) openSewage.add(river); else openSewage.delete(river); });
+  const list = el("ul");
+  for (const event of [...state.running, ...state.stopped]) {
+    const item = el("li"), from = event.start ? shortTime(event.start) : "an unknown time"; item.append(el("b", event.name), el("span", event.end ? `${from} to ${shortTime(event.end)}` : `Since ${from}`)); list.append(item);
+  }
+  if (list.children.length) node.append(list);
+  node.append(el("p", `${record.watched} storm overflow${record.watched === 1 ? "" : "s"} watched on this river and its streams${record.offline ? `, and ${record.offline} not reporting` : ""}. Checked ${shortTime(record.checked)}.`));
+  node.append(el("p", "This does not show how much came out, or whether the water is clean or safe. Farm runoff and treated wastewater are not covered.", "muted"));
+  const link = el("a", `${record.company}'s live map`); link.href = record.company === "Southern Water" ? "https://www.southernwater.co.uk/rivers-and-seas-watch" : "https://www.wessexwater.co.uk/coast-and-rivers-watch"; link.target = "_blank"; link.rel = "noopener noreferrer"; node.append(link);
+  return node;
+}
+const shortTime = value => new Date(value).toLocaleString("en-GB", {weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London"});
+const openSewage = new Set();
 function render() {
   elements.filters.replaceChildren();
   for (const river of RIVERS) { const button = el("button", river); button.type="button"; button.setAttribute("aria-pressed", String(river === selected)); button.addEventListener("click", () => {selected = river; saveRiver(river); render(); const active = [...elements.filters.children].find(x => x.textContent === river); active?.focus();}); elements.filters.append(button); }
   const order = station => (station.parameter === "level" ? 0 : station.statistic === "daily mean" ? 2 : 1);
   const groups = RIVERS.filter(river => river !== "All" && (selected === "All" || river === selected)).map(river => {
     const records = snapshot.stations.filter(s => s.river === river).sort((a, b) => order(a) - order(b)); if (!records.length) return null;
-    const group = el("section", null, "river-group"), list = el("div", null, "gauges"); list.append(...records.map(gauge)); const rain = rainForecast(river); group.append(el("h3", river), ...(rain ? [rain] : []), list); return group;
+    const group = el("section", null, "river-group"), list = el("div", null, "gauges"); list.append(...records.map(gauge)); const rain = rainForecast(river); group.append(el("h3", river), ...[rain, sewagePanel(river)].filter(Boolean), list); return group;
   }).filter(Boolean);
   elements.results.replaceChildren(...(groups.length ? groups : [el("p", "No gauges available for this river.")]));
 }
