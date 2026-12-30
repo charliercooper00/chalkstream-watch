@@ -71,7 +71,7 @@ function gauge(station) {
   if (trend || height) {
     const state = el("span", null, "gauge-state");
     if (trend) { const arrow = el("span", {Rising: "▲", Falling: "▼", Steady: "▬"}[trend], "arrow"); arrow.setAttribute("aria-hidden", "true"); state.append(arrow, el("span", trend)); }
-    if (height) state.append(el("span", height, "height " + height.toLowerCase()));
+    if (height) state.append(el("span", station.season ? `${height} for ${station.season.when}` : height, "height " + height.toLowerCase()));
     title.append(state);
   }
   if (status.kind) title.append(el("span", status.label, "badge"));
@@ -84,6 +84,8 @@ function gauge(station) {
     body.append(el("p", reading ? (station.statistic === "daily mean" ? "Water day begins " : "Observed ") + sourceTime(reading.observed_at, station) : (plain(station.problem) || "No reading returned")));
     const range = station.typical_range;
     if (range) body.append(el("p", `Normal range here: ${range.low.toFixed(2)} to ${range.high.toFixed(2)} m`));
+    const season = station.season;
+    if (season) body.append(el("p", `Normal for ${season.when}: ${season.low} to ${season.high} m³/s, from records since ${season.since}`));
     if (station.statistic === "daily mean") body.append(el("p", "Covers 09:00 GMT to 09:00 GMT the following day.", "muted"));
     if (reading && station.problem) body.append(el("p", plain(station.problem), "muted"));
     if (reading && station.source) body.append(el("p", "Quality: " + (reading.quality || "not supplied") + (reading.completeness ? " · " + reading.completeness : ""), "muted"));
@@ -96,15 +98,17 @@ function gauge(station) {
 // Rain so far and to come. Bars share one scale, so rivers and days can be compared.
 function rainForecast(river) {
   const rain = snapshot.rain, days = rain?.rivers?.[river]; if (!days) return null;
-  const outlook = Freshness.rainOutlook(days, new Date().toLocaleDateString("en-CA", {timeZone: "Europe/London"})); if (!outlook.ahead.length) return null;
+  const rainDays = Freshness.rainOutlook(days, new Date().toLocaleDateString("en-CA", {timeZone: "Europe/London"})); if (!rainDays.ahead.length) return null;
   const most = Math.max(10, ...Object.values(rain.rivers).flat().map(day => day.mm)), box = el("div", null, "rain"), head = el("p", null, "rain-head"), list = el("ol");
-  head.append(el("b", "Rain forecast"), el("span", outlook.before === null ? "" : `Last 2 days: ${outlook.before} mm`));
-  for (const day of outlook.ahead) {
+  head.append(el("b", "Rain forecast"), el("span", rainDays.before === null ? "" : `Last 2 days: ${rainDays.before} mm`));
+  for (const day of rainDays.ahead) {
     const item = el("li"), plot = el("span", null, "rain-plot"), bar = el("span", null, "rain-bar"); bar.style.height = `${day.mm / most * 100}%`; plot.append(bar);
     if (day.chance != null) item.title = `${day.chance}% chance of rain`;
     item.append(plot, el("strong", day.mm < 0.2 ? "Dry" : day.mm < 10 ? String(day.mm) : String(Math.round(day.mm))), el("span", day.name)); list.append(item);
   }
   box.append(head, list);
+  const outlook = Freshness.riverOutlook(snapshot.outlook?.[river], new Date().toLocaleDateString("en-CA", {timeZone: "Europe/London"}));
+  if (outlook) { const line = el("p", null, "outlook"); line.append(el("b", "River: "), outlook[0].toLowerCase() + outlook.slice(1)); box.append(line); }
   if (Date.now() - Date.parse(rain.made_at) > 86400000) box.append(el("p", "Forecast from " + dateText(rain.made_at), "badge"));
   return box;
 }

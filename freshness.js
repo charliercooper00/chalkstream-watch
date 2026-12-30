@@ -43,8 +43,10 @@ globalThis.Freshness = (() => {
     return change > 0 ? "Rising" : "Falling";
   }
 
-  // Where the level sits in the Environment Agency's typical range for that gauge. Flow gauges have none.
+  // Where the level sits in the Environment Agency's typical range for that gauge. They publish none for flow,
+  // so flow is compared with the same time of year in past records.
   function height(station) {
+    if (station.season) return station.season.label;
     const range = station.typical_range, value = station.measurement?.value;
     if (!range || !Number.isFinite(value)) return "";
     return value < range.low ? "Low" : value > range.high ? "High" : "Normal";
@@ -58,5 +60,12 @@ globalThis.Freshness = (() => {
     return {ahead, before: past.length === 2 ? Math.round((past[0].mm + past[1].mm) * 10) / 10 : null};
   }
 
-  return {reading, snapshotWarning, trend, height, rainOutlook};
+  // Hidden once its last day has come, so an old saved copy never passes for a forecast.
+  function riverOutlook(outlook, today) {
+    if (!outlook || outlook.by <= today) return "";
+    const day = new Date(outlook.by + "T12:00:00Z").toLocaleDateString("en-GB", {weekday: "long", timeZone: "UTC"});
+    return {likely: `Likely to rise by ${day}`, slight: `May rise a little by ${day}`, quiet: `No real rise expected by ${day}`}[outlook.label] || "";
+  }
+
+  return {reading, snapshotWarning, trend, height, rainOutlook, riverOutlook};
 })();

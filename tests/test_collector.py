@@ -80,8 +80,8 @@ class CollectorTests(unittest.TestCase):
 
     def test_failed_rain_forecast_keeps_the_earlier_one(self):
         with patch("collector.get_json", side_effect=TimeoutError()):
-            self.assertEqual(collect_rain({"made_at": "before"}), {"made_at": "before"})
-            self.assertIsNone(collect_rain(None))
+            self.assertEqual(collect_rain({"made_at": "before"}), ({"made_at": "before"}, {}))
+            self.assertEqual(collect_rain(None), (None, {}))
 
     def test_rain_points_match_the_diary(self):
         import re

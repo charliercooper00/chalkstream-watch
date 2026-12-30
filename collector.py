@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fetch a centrally cached, public EA snapshot; never invent missing observations."""
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 import json
 import math
 from pathlib import Path
@@ -10,6 +10,8 @@ import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse, urlencode
 from urllib.request import Request, urlopen
+
+from outlook import add_outlooks
 
 BASE = "https://environment.data.gov.uk/flood-monitoring/"
 STATIONS = {
@@ -223,7 +225,7 @@ def collect_station(station, river, parameter, since=None, earlier_range=None):
 
 
 def parse_rain(reply, rivers, today):
-    """Daily rain totals per river, in the order asked for: two days gone, today and the days ahead."""
+    """Daily rain totals per river, in the order asked for."""
     places = reply if isinstance(reply, list) else [reply]
     if len(places) != len(rivers):
         raise ValueError("Unexpected number of forecasts")
@@ -240,16 +242,20 @@ def parse_rain(reply, rivers, today):
 
 
 def collect_rain(earlier):
-    """The rain forecast for every river in one request. Keeps the earlier one, with its own time, if that fails."""
+    """The rain forecast to show, and every daily total. Keeps the earlier forecast, with its own time, if the request fails."""
     now = datetime.now(timezone.utc)
     query = urlencode({"latitude": ",".join(str(p[0]) for p in RAIN_POINTS.values()), "longitude": ",".join(str(p[1]) for p in RAIN_POINTS.values()),
-                       "daily": "precipitation_sum,precipitation_probability_max", "past_days": 2, "forecast_days": 6, "timezone": "Europe/London"}, safe=",/")
+                       "daily": "precipitation_sum,precipitation_probability_max", "past_days": 32, "forecast_days": 6, "timezone": "Europe/London"}, safe=",/")
     try:
         rivers = parse_rain(get_json("https://api.open-meteo.com/v1/forecast?" + query), list(RAIN_POINTS), now.date().isoformat())
     except Exception as exc:
         print("Rain forecast unavailable: " + type(exc).__name__, file=sys.stderr)
-        return earlier
-    return {"made_at": now.isoformat(), "source": "Open-Meteo.com, CC BY 4.0", "rivers": rivers}
+        return earlier, {}
+    # The page shows two days gone and the days ahead. The river outlook also needs the past month.
+    since = (now.date() - timedelta(days=2)).isoformat()
+    shown = {river: [day for day in days if day["date"] >= since] for river, days in rivers.items()}
+    return ({"made_at": now.isoformat(), "source": "Open-Meteo.com, CC BY 4.0", "rivers": shown},
+            {river: {date.fromisoformat(day["date"]): day["mm"] for day in days} for river, days in rivers.items()})
 
 
 def main():
@@ -275,18 +281,25 @@ def main():
                     for wid, (river, label, guid) in HYDROLOGY.items() for period in (900, 86400)]
         records = [f.result() for f in as_completed(futures)]
     records += [missing_station(sid, *STATIONS[sid]) for sid in missing]
-    rain = collect_rain(previous.get("rain"))
+    rain, daily_rain = collect_rain(previous.get("rain"))
     if not any(r["measurement"] for r in records):
         raise RuntimeError("No observations retrieved; existing snapshot preserved.")
     records = retain_previous_on_error(records, previous)
+    try:
+        outlook = add_outlooks(records, daily_rain, datetime.now(timezone.utc))
+    except Exception as exc:  # An extra, so a fault here must not stop the readings.
+        print("River outlook unavailable: " + type(exc).__name__, file=sys.stderr)
+        outlook = {}
     snapshot = {"generated_at": datetime.now(timezone.utc).isoformat(), "source": "Environment Agency flood and river level data from the real-time data API (Beta)",
-                "licence": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/", "stations": sorted(records, key=lambda x: (x["river"], x["station"])), "rain": rain}
+                "licence": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/", "stations": sorted(records, key=lambda x: (x["river"], x["station"])), "rain": rain, "outlook": outlook}
     target.parent.mkdir(exist_ok=True)
     temp = target.with_suffix(".tmp")
     temp.write_text(json.dumps(snapshot, separators=(",", ":")) + "\n", encoding="utf-8")
     temp.replace(target)
     print(f"Saved {len(records)} measures; {sum(r['measurement'] is not None for r in records)} with readings to {target}")
     print("Rain (mm): " + ("; ".join(f"{river} " + ", ".join(f"{d['date'][5:]} {d['mm']}" for d in days) for river, days in rain["rivers"].items()) if rain else "none"))
+    print("Outlook: " + ("; ".join(f"{river} {o['label']} by {o['by']} ({o['change']:+})" for river, o in outlook.items()) or "none"))
+    print("Time of year: " + "; ".join(f"{r['station']} {r['season']['label']}" for r in records if r.get("season")))
 
 
 if __name__ == "__main__":

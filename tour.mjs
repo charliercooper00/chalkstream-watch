@@ -2,7 +2,7 @@
 const TOURS = {
   rivers: [
     ['#filters', 'Pick a river', 'Show one river on its own. The app remembers your choice.'],
-    ['.rain', 'Rain on the way', 'The next five days, in millimetres. It can take weeks to reach a chalkstream.'],
+    ['.rain', 'Rain on the way', 'The next five days, in millimetres, and whether the river is likely to rise.'],
     ['.gauge summary', 'How the river is doing', 'See if it is rising, steady or falling, and if it is low, normal or high. Tap a gauge for a bigger chart.'],
     ['#view-rivers .segments', 'Look further back', 'Change every chart to 24 hours, 7 days or 28 days.'],
     ['.tabs a[href="#diary"]', 'Your fishing diary', 'Log your trips here. Only you can see them.'],

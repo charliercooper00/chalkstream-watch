@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../freshness.js';
 
-const {reading, snapshotWarning, trend, height, rainOutlook} = globalThis.Freshness;
+const {reading, snapshotWarning, trend, height, rainOutlook, riverOutlook} = globalThis.Freshness;
 const now = Date.parse('2026-12-28T12:00:00Z'), hoursAgo = h => now - h * 3600000;
 const gauge = {measurement: {value: 1}}, daily = {measurement: {value: 1}, statistic: 'daily mean'};
 
@@ -49,4 +49,14 @@ test('the rain outlook drops days gone by and totals the two before today', () =
   assert.equal(outlook.before, 2); assert.deepEqual(outlook.ahead.map(day => day.name), ['Today', 'Thu', 'Fri']);
   const later = rainOutlook(days, '2027-01-02'); assert.equal(later.before, 12.5); assert.deepEqual(later.ahead, []);
   assert.equal(rainOutlook(days, '2026-12-28').before, null);
+});
+
+test('flow is judged by the time of year', () => {
+  assert.equal(height({parameter: 'flow', measurement: {value: 1}, season: {label: 'Low'}}), 'Low');
+});
+test('a river outlook names its day and disappears when that day comes', () => {
+  const outlook = {label: 'likely', by: '2027-01-02'};
+  assert.equal(riverOutlook(outlook, '2026-12-30'), 'Likely to rise by Saturday');
+  assert.equal(riverOutlook(outlook, '2027-01-02'), '');
+  assert.equal(riverOutlook(undefined, '2026-12-30'), '');
 });
