@@ -1,0 +1,11 @@
+name: Look for water temperature sensors
+on: push
+permissions:
+  contents: read
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - run: python3 research/find_temperature.py
