@@ -30,5 +30,25 @@ globalThis.Freshness = (() => {
     return `These readings were collected ${text} ago. You may be offline, or the automatic update may have stopped.`;
   }
 
-  return {reading, snapshotWarning};
+  // points: every reading as {t: milliseconds, v: value}, oldest first. Compares the last three hours
+  // with the same hours the day before, so a daily rhythm does not look like a trend.
+  function trend(station, points) {
+    // Daily means are about two days old, so they cannot say what the river is doing now.
+    const last = points.at(-1); if (!last || station.statistic === "daily mean") return "";
+    const mean = end => { const some = points.filter(p => p.t > end - 3 * HOUR && p.t <= end); return some.length ? some.reduce((sum, p) => sum + p.v, 0) / some.length : NaN; };
+    const now = mean(last.t), change = now - mean(last.t - 24 * HOUR);
+    if (!Number.isFinite(change)) return "";
+    // Under 1 cm of level, or 3% of flow, is no more than the usual wobble of a gauge.
+    if (Math.abs(change) < (station.parameter === "level" ? 0.01 : Math.abs(now) * 0.03)) return "Steady";
+    return change > 0 ? "Rising" : "Falling";
+  }
+
+  // Where the level sits in the Environment Agency's typical range for that gauge. Flow gauges have none.
+  function height(station) {
+    const range = station.typical_range, value = station.measurement?.value;
+    if (!range || !Number.isFinite(value)) return "";
+    return value < range.low ? "Low" : value > range.high ? "High" : "Normal";
+  }
+
+  return {reading, snapshotWarning, trend, height};
 })();

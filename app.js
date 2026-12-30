@@ -64,6 +64,16 @@ function gauge(station) {
   const key = station.station_id + kind(station), node = el("details", null, "gauge"); node.stationData = station; node.open = openGauges.has(key);
   const reading = station.measurement, status = Freshness.reading(station, reading ? chartTime(reading.observed_at, station) : NaN, Date.now());
   const summary = el("summary"), title = el("span"); title.append(el("span", gaugeName(station.station), "gauge-name"), el("span", kind(station), "gauge-kind"));
+  const old = /^(Over|Time|Unavailable)/.test(status.label);
+  const points = (station.history || []).map(r => ({t: chartTime(r.observed_at, station), v: r.value})).filter(p => Number.isFinite(p.t) && Number.isFinite(p.v)).sort((a, b) => a.t - b.t);
+  // An old reading says nothing about the river today.
+  const trend = old ? "" : Freshness.trend(station, points), height = old ? "" : Freshness.height(station);
+  if (trend || height) {
+    const state = el("span", null, "gauge-state");
+    if (trend) { const arrow = el("span", {Rising: "▲", Falling: "▼", Steady: "▬"}[trend], "arrow"); arrow.setAttribute("aria-hidden", "true"); state.append(arrow, el("span", trend)); }
+    if (height) state.append(el("span", height, "height " + height.toLowerCase()));
+    title.append(state);
+  }
   if (status.kind) title.append(el("span", status.label, "badge"));
   const value = el("span", reading ? String(reading.value) : "–", "reading"); value.append(el("small", reading ? unit(station) : "no reading"));
   summary.append(title, sparkline(station, chartDays), value); node.append(summary);
@@ -72,6 +82,8 @@ function gauge(station) {
   const fill = () => {
     body.replaceChildren(historyChart(station, chartDays));
     body.append(el("p", reading ? (station.statistic === "daily mean" ? "Water day begins " : "Observed ") + sourceTime(reading.observed_at, station) : (plain(station.problem) || "No reading returned")));
+    const range = station.typical_range;
+    if (range) body.append(el("p", `Normal range here: ${range.low.toFixed(2)} to ${range.high.toFixed(2)} m`));
     if (station.statistic === "daily mean") body.append(el("p", "Covers 09:00 GMT to 09:00 GMT the following day.", "muted"));
     if (reading && station.problem) body.append(el("p", plain(station.problem), "muted"));
     if (reading && station.source) body.append(el("p", "Quality: " + (reading.quality || "not supplied") + (reading.completeness ? " · " + reading.completeness : ""), "muted"));

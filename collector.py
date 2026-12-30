@@ -157,7 +157,32 @@ def missing_station(station_id, river, parameter):
             "history": [], "history_problem": "No history available."}
 
 
-def collect_station(station, river, parameter, since=None):
+def parse_range(scale):
+    """EA's typical low and high for a level gauge, on the same scale as its readings, or None."""
+    if not isinstance(scale, dict):
+        return None
+    low, high, datum = (scale.get(name) for name in ("typicalRangeLow", "typicalRangeHigh", "datum"))
+    if not all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in (low, high)):
+        return None
+    # A few ranges (Stockbridge Side, for one) are given above sea level although the readings are not.
+    if isinstance(datum, (int, float)) and 0 < datum <= low:
+        low, high = low - datum, high - datum
+    return {"low": round(low, 3), "high": round(high, 3)} if high > low else None
+
+
+def typical_range(station_id, earlier, today):
+    """Ranges change rarely, so ask for each one weekly and keep the earlier answer if a request fails."""
+    if earlier and (today - datetime.fromisoformat(earlier["checked"]).date()).days < 7:
+        return earlier
+    try:
+        item = get_json(BASE + "id/stations/" + station_id)["items"]
+        found = parse_range((item[0] if isinstance(item, list) else item).get("stageScale"))
+    except Exception:
+        return earlier
+    return {**found, "checked": today.isoformat()} if found else None
+
+
+def collect_station(station, river, parameter, since=None, earlier_range=None):
     measure = choose_measure(station, parameter)
     result = {"river": river, "station_id": str(station.get("stationReference")), "station": station.get("label"),
               "parameter": parameter, "latitude": station.get("lat"), "longitude": station.get("long"),
@@ -174,6 +199,8 @@ def collect_station(station, river, parameter, since=None):
             result["problem"] = "No latest reading was returned."
     except Exception as exc:
         result["problem"] = "Reading unavailable: " + type(exc).__name__
+    if parameter == "level":
+        result["typical_range"] = typical_range(result["station_id"], earlier_range, datetime.now(timezone.utc).date())
     if since is not None:
         try:
             query = urlencode({"since": since.isoformat(), "_sorted": "", "_limit": 10000})
@@ -199,20 +226,21 @@ def main():
     if missing == set(STATIONS):
         raise RuntimeError("Catalogue contains none of the expected stations.")
     since = datetime.now(timezone.utc) - timedelta(days=28)
+    target = Path(__file__).parent / "data" / "snapshot.json"
+    try:
+        previous = json.loads(target.read_text(encoding="utf-8"))
+        ranges = {item["station_id"]: item.get("typical_range") for item in previous["stations"] if item["parameter"] == "level"}
+    except (OSError, ValueError, TypeError, KeyError):
+        previous, ranges = {}, {}
     with ThreadPoolExecutor(max_workers=2) as executor:
-        futures = [executor.submit(collect_station, stations[sid], river, parameter, since) for sid, (river, parameter) in STATIONS.items() if sid in stations]
+        futures = [executor.submit(collect_station, stations[sid], river, parameter, since, ranges.get(sid)) for sid, (river, parameter) in STATIONS.items() if sid in stations]
         futures += [executor.submit(collect_hydrology, wid, river, label, guid, period, since)
                     for wid, (river, label, guid) in HYDROLOGY.items() for period in (900, 86400)]
         records = [f.result() for f in as_completed(futures)]
     records += [missing_station(sid, *STATIONS[sid]) for sid in missing]
     if not any(r["measurement"] for r in records):
         raise RuntimeError("No observations retrieved; existing snapshot preserved.")
-    target = Path(__file__).parent / "data" / "snapshot.json"
-    if target.exists():
-        try:
-            records = retain_previous_on_error(records, json.loads(target.read_text(encoding="utf-8")))
-        except (OSError, ValueError, TypeError):
-            pass
+    records = retain_previous_on_error(records, previous)
     snapshot = {"generated_at": datetime.now(timezone.utc).isoformat(), "source": "Environment Agency flood and river level data from the real-time data API (Beta)",
                 "licence": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/", "stations": sorted(records, key=lambda x: (x["river"], x["station"]))}
     target.parent.mkdir(exist_ok=True)

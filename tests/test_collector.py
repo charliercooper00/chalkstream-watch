@@ -1,11 +1,11 @@
 import sys
 import unittest
 from unittest.mock import patch
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from collector import missing_station, choose_measure, parse_reading, parse_history, parse_hydrology, collect_station, collect_hydrology, retain_previous_on_error, get_json
+from collector import missing_station, choose_measure, parse_reading, parse_history, parse_hydrology, collect_station, collect_hydrology, retain_previous_on_error, get_json, parse_range, typical_range
 
 
 class CollectorTests(unittest.TestCase):
@@ -50,6 +50,23 @@ class CollectorTests(unittest.TestCase):
         self.assertEqual(result["statistic"],"daily mean")
         self.assertEqual(result["timestamp_zone"],"GMT")
         self.assertIn("unavailable",result["history_problem"])
+
+    def test_typical_range_uses_the_same_scale_as_the_readings(self):
+        self.assertEqual(parse_range({"datum": 46.891, "typicalRangeLow": 0.103, "typicalRangeHigh": 0.48}), {"low": 0.103, "high": 0.48})
+        self.assertEqual(parse_range({"datum": 34.207, "typicalRangeLow": 34.69, "typicalRangeHigh": 35.376}), {"low": 0.483, "high": 1.169})
+        self.assertEqual(parse_range({"datum": 0, "typicalRangeLow": 0, "typicalRangeHigh": 0.6}), {"low": 0, "high": 0.6})
+        for missing in (None, "http://link", {"typicalRangeLow": 0.1}, {"typicalRangeLow": 0.5, "typicalRangeHigh": 0.5}):
+            self.assertIsNone(parse_range(missing))
+
+    def test_typical_range_is_refreshed_weekly_and_survives_a_failure(self):
+        earlier = {"low": 0.1, "high": 0.4, "checked": "2026-12-20"}
+        with patch("collector.get_json", side_effect=TimeoutError()) as request:
+            self.assertEqual(typical_range("1", earlier, date(2026, 12, 24)), earlier)
+            request.assert_not_called()
+            self.assertEqual(typical_range("1", earlier, date(2026, 12, 30)), earlier)
+            self.assertIsNone(typical_range("1", None, date(2026, 12, 30)))
+        with patch("collector.get_json", return_value={"items": {"stageScale": {"typicalRangeLow": 0.2, "typicalRangeHigh": 0.5}}}):
+            self.assertEqual(typical_range("1", earlier, date(2026, 12, 30)), {"low": 0.2, "high": 0.5, "checked": "2026-12-30"})
 
     def test_failed_refresh_preserves_and_labels_existing_data(self):
         old={"stations":[{"station_id":"1","parameter":"flow","measurement":{"value":1},"history":[{"value":1}]}]}
