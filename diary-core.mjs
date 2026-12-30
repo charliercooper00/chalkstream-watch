@@ -63,6 +63,25 @@ export function tripFromForm(fields, id, userId) {
   };
 }
 
+export const SPECIES = ['Brown trout', 'Grayling', 'Rainbow trout', 'Sea trout', 'Salmon', 'Chub', 'Dace', 'Roach', 'Barbel', 'Perch', 'Pike'];
+
+// Reuse the spelling already in a list, so "beat 1 " and "Beat 1" stay one place.
+export function sameSpelling(text, known) {
+  const tidy = (text || '').trim().replace(/\s+/g, ' ');
+  return known.find(item => item.toLowerCase() === tidy.toLowerCase()) ?? tidy;
+}
+// The places used on each river and any extra fish, newest trip first. Built from the trips
+// themselves, so correcting or deleting a mistyped entry also removes it from the lists.
+export function usedBefore(trips) {
+  const places = {}, species = [];
+  const add = (list, text) => { const name = sameSpelling(text, list); if (name && !list.includes(name)) list.push(name); };
+  for (const trip of [...trips].sort((a, b) => b.fishing_date.localeCompare(a.fishing_date))) {
+    add(places[trip.river] ??= [], trip.location);
+    if (!SPECIES.includes(sameSpelling(trip.species, SPECIES))) add(species, trip.species);
+  }
+  return {places, species};
+}
+
 // The parts of a trip that can be corrected later. Its id and owner never change.
 export function editableFields({fishing_date, start_time, end_time, river, location, species, catch_count, method, notes}) {
   return {fishing_date, start_time, end_time, river, location, species, catch_count, method, notes};

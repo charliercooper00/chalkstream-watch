@@ -1,5 +1,5 @@
-const CACHE = 'chalkstream-shell-v7';
-const SHELL = ['./', './index.html', './styles.css', './diary.css', './freshness.js', './app.js', './diary.mjs?v=7', './diary-core.mjs', './conditions.mjs', './lookback.mjs', './config.js', './manifest.webmanifest', './icons/icon-192.png', './icons/logo.svg', './icons/knit.woff2', './vendor/supabase-js-2.57.4.mjs', './data/snapshot.json'];
+const CACHE = 'chalkstream-shell-v8';
+const SHELL = ['./', './index.html', './styles.css', './diary.css', './freshness.js', './app.js', './diary.mjs?v=8', './diary-core.mjs', './conditions.mjs', './lookback.mjs', './config.js', './manifest.webmanifest', './icons/icon-192.png', './icons/logo.svg', './icons/knit.woff2', './vendor/supabase-js-2.57.4.mjs', './data/snapshot.json'];
 // A weak riverside signal can leave a request hanging, so use the saved copy after this long.
 const SLOW_NETWORK_MS = 4000;
 // After one hang, use saved copies straight away for a while instead of waiting again for every file.

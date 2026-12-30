@@ -8,7 +8,7 @@
   <title>Chalkstream Watch</title>
   <script src="freshness.js" defer></script>
   <script src="app.js" defer></script>
-  <script type="module" src="diary.mjs?v=7"></script>
+  <script type="module" src="diary.mjs?v=8"></script>
 </head>
 <body>
   <header class="masthead"><div class="wrap">
@@ -42,8 +42,10 @@
               <label class="wide">Date <input name="fishing_date" type="date" required></label>
               <label>Start <input name="start_time" type="time"></label><label>Finish <input name="end_time" type="time"></label>
               <label class="wide">River <select name="river" required><option>Hampshire Avon</option><option>Nadder</option><option>Wylye</option><option>Bourne</option><option>Ebble</option><option>Test</option><option>Itchen</option></select></label>
-              <label class="wide">Where on the river <input name="location" maxlength="120"></label>
-              <label>Species <input name="species" maxlength="100"></label><label>Number caught <input name="catch_count" type="number" inputmode="numeric" min="0" max="999" value="0" required></label>
+              <label class="wide">Where on the river <select id="place-choice"></select></label>
+              <label id="place-other" class="wide" hidden>New place <input name="location" maxlength="120" placeholder="For example, Beat 1"></label>
+              <label>Fish <select id="fish-choice"></select></label><label>Number caught <input name="catch_count" type="number" inputmode="numeric" min="0" max="999" value="0" required></label>
+              <label id="fish-other" class="wide" hidden>Which fish? <input name="species" maxlength="100"></label>
               <label class="wide">Method or fly <input name="method" maxlength="120"></label>
               <label class="wide">Notes <textarea name="notes" maxlength="5000" rows="4"></textarea></label>
               <button id="save-trip" class="primary">Save trip</button><button id="cancel-edit" type="button">Cancel</button>

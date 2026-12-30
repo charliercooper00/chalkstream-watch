@@ -1,7 +1,7 @@
 import { config } from './config.js';
 import { missingConditions, riverText, weatherText, weatherUrl } from './conditions.mjs';
 import { renderLookback } from './lookback.mjs';
-import { editableFields, openQueue, readAll, sameOuting, sendTrip, sessionState, syncPending, tripFromForm, tripsToCsv } from './diary-core.mjs';
+import { editableFields, openQueue, readAll, sameOuting, sameSpelling, sendTrip, sessionState, syncPending, tripFromForm, tripsToCsv, SPECIES, usedBefore } from './diary-core.mjs';
 
 const $ = id => document.getElementById(id);
 const status = text => { $('private-status').textContent = text; };
@@ -15,7 +15,7 @@ let editing = null; // The trip being corrected in the form, or null when adding
 const OWNER_KEY = 'chalkstream-diary-owner';
 const AUTH_KEY = 'chalkstream-auth';
 function remembered() { try { const saved = JSON.parse(localStorage.getItem(OWNER_KEY)); return saved?.id ? saved : null; } catch { return null; } }
-function remember(owner) { try { owner ? localStorage.setItem(OWNER_KEY, JSON.stringify({id: owner.id, email: owner.email})) : localStorage.removeItem(OWNER_KEY); } catch { /* Offline sign-in memory is optional. */ } }
+function remember(owner) { try { if (owner) localStorage.setItem(OWNER_KEY, JSON.stringify({id: owner.id, email: owner.email})); else for (const key of [OWNER_KEY, LISTS_KEY]) localStorage.removeItem(key); } catch { /* Offline sign-in memory is optional. */ } }
 
 function check(result) { if (result.error) throw result.error; return result.data; }
 function report(error) { status('Could not complete that action. ' + (error.message || 'Please try again.')); }
@@ -43,6 +43,7 @@ async function refreshTrips() {
   if (!live) return;
   const data = await readTrips();
   if (!user || user.id !== owner || refresh !== tripRefresh) return;
+  keepLists([...pending, ...data]);
   show([...waiting, ...data.filter(trip => !pending.some(p => p.id === trip.id)).map(trip => [trip, false])]);
   fillConditions(data).catch(() => { /* Weather and levels are extras; the next visit tries again. */ });
 }
@@ -106,9 +107,34 @@ function startEdit(trip, waiting) {
   editing = {id: trip.id, waiting, before: trip};
   const form = $('trip-form');
   for (const [name, value] of Object.entries(editableFields(trip))) form.elements[name].value = name.endsWith('_time') ? (value || '').slice(0, 5) : value ?? '';
-  openForm();
+  openForm(trip);
 }
-function openForm() {
+// Fish and places are picked from lists so they are spelled the same each time. The lists are kept
+// on this device because trips are often logged without signal, and are removed on signing out.
+const LISTS_KEY = 'chalkstream-diary-lists', OTHER = '\n'; // A line break cannot be typed in these boxes.
+function keepLists(trips) { try { localStorage.setItem(LISTS_KEY, JSON.stringify({owner: user.id, ...usedBefore(trips)})); } catch { /* The lists are a convenience. */ } }
+function lists() {
+  const now = usedBefore(shown.map(([trip]) => trip)); let kept = {};
+  try { kept = JSON.parse(localStorage.getItem(LISTS_KEY)) || {}; } catch { /* Start again from the trips on screen. */ }
+  if (kept.owner !== user?.id) kept = {};
+  const join = (a = [], b = []) => b.reduce((all, name) => all.includes(sameSpelling(name, all)) ? all : [...all, name], [...a]);
+  const river = $('trip-form').elements.river.value;
+  return {places: join(now.places[river], kept.places?.[river]), fish: [...SPECIES, ...join(now.species, kept.species)]};
+}
+function fillChoice(id, names, value, other) {
+  const select = $(`${id}-choice`), input = $(`${id}-other`).querySelector('input'), match = sameSpelling(value, names);
+  const options = match && !names.includes(match) ? [match, ...names] : names;
+  select.replaceChildren(new Option('Not noted', ''), ...options.map(name => new Option(name, name)), new Option(other, OTHER));
+  select.value = match; input.value = ''; showOther(id);
+}
+function showOther(id, focus) {
+  const box = $(`${id}-other`); box.hidden = $(`${id}-choice`).value !== OTHER;
+  if (focus && !box.hidden) box.querySelector('input').focus();
+}
+function fillPlaces(value) { fillChoice('place', lists().places, value, 'Add a new place…'); }
+function chosen(id, names) { const value = $(`${id}-choice`).value; return value === OTHER ? sameSpelling($(`${id}-other`).querySelector('input').value, names) : value; }
+function openForm(trip = {}) {
+  fillPlaces(trip.location || ''); fillChoice('fish', lists().fish, trip.species || '', 'Other…');
   showEditing(); $('trip-panel').hidden = false; $('new-trip').hidden = true;
   $('trip-panel').scrollIntoView({block: 'start'});
 }
@@ -247,7 +273,8 @@ async function start() {
   $('favourite-form').addEventListener('submit', async event => { event.preventDefault(); try { check(await client.from('favourites').upsert({user_id:user.id, station_key:formData(event.currentTarget).station}, {onConflict:'user_id,station_key', ignoreDuplicates:true})); await refreshFavourites(); } catch(e) { report(e); } });
   $('trip-form').addEventListener('submit', async event => { event.preventDefault(); try {
     if (!user) throw new Error('Sign in first.');
-    const form=event.currentTarget; const f=formData(form); const trip = tripFromForm(f, editing?.id || crypto.randomUUID(), user.id);
+    const form=event.currentTarget; const f=formData(form), known=lists(); f.location = chosen('place', known.places); f.species = chosen('fish', known.fish);
+    const trip = tripFromForm(f, editing?.id || crypto.randomUUID(), user.id);
     if (editing) { await saveEdit(trip); closeForm(); status('Changes saved.'); }
     else { await queue.add(trip); closeForm(); status(live ? 'Trip saved.' : 'Trip saved on this phone. It will sync when you are back online.'); }
     await refreshQueue();
@@ -255,6 +282,8 @@ async function start() {
     if (live) sync().catch(() => status('Trip saved on this device; sync will retry when available.'));
   } catch(e) { report(e); } });
   for (const choice of document.querySelectorAll('[name=diary-view]')) choice.addEventListener('change', showLookback);
+  $('trip-form').elements.river.addEventListener('change', () => fillPlaces(''));
+  for (const id of ['place', 'fish']) $(`${id}-choice`).addEventListener('change', () => showOther(id, true));
   $('new-trip').addEventListener('click', newTrip);
   $('cancel-edit').addEventListener('click', closeForm);
   $('sync-trips').addEventListener('click', () => (live ? sync() : connect()).catch(report));

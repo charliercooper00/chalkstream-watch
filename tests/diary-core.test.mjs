@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { editableFields, readAll, sameOuting, sendTrip, sessionState, syncPending, tripFromForm, tripsToCsv } from '../diary-core.mjs';
+import { editableFields, readAll, sameOuting, sameSpelling, sendTrip, sessionState, syncPending, tripFromForm, tripsToCsv, usedBefore } from '../diary-core.mjs';
 
 function memoryStore(items) {
   return {items: [...items], async forUser(id) { return this.items.filter(x => x.user_id === id); }, async remove(id) { this.items = this.items.filter(x => x.id !== id); }};
@@ -87,4 +87,14 @@ test('CSV export includes the weather and river levels', () => {
   const conditions = {weather: {temperature_c: 9.5, wind_mph: 8, rain_mm: 0}, river: [{station: 'Wherwell', kind: 'level', value: 0.25, unit: 'm', change: 0.05}]};
   const csv = tripsToCsv([{fishing_date: '2026-06-01', river: 'Test', conditions, synced: true}]);
   assert.ok(csv.includes('temperature_c,wind_mph')); assert.ok(csv.endsWith(',9.5,8,,,,,0,,"Wherwell level 0.25 m, rising"\r\n'));
+});
+test('places are remembered for their own river and spelled one way', () => {
+  const {places, species} = usedBefore([
+    {fishing_date: '2026-05-01', river: 'Ebble', location: 'beat  1 ', species: 'brown trout'},
+    {fishing_date: '2026-06-01', river: 'Ebble', location: 'Beat 1', species: 'Tench'},
+    {fishing_date: '2026-04-01', river: 'Ebble', location: 'Mill pool', species: ''},
+    {fishing_date: '2026-06-01', river: 'Test', location: '', species: 'tench'},
+  ]);
+  assert.deepEqual(places, {Ebble: ['Beat 1', 'Mill pool'], Test: []}); assert.deepEqual(species, ['Tench']);
+  assert.equal(sameSpelling(' BEAT 1', places.Ebble), 'Beat 1'); assert.equal(sameSpelling(' Beat  2', places.Ebble), 'Beat 2');
 });
