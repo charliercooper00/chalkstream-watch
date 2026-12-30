@@ -52,6 +52,14 @@ function sparkline(station, days) {
 function gaugeName(name) { const text = String(name || "Gauge").replace(/ (WITS|Nivus USGS|Summed Flow)$/i, ""); return text === text.toUpperCase() ? text.toLowerCase().replace(/\b[a-z]/g, letter => letter.toUpperCase()) : text; }
 function kind(station) { return station.statistic === "daily mean" ? "Daily average flow" : station.parameter === "flow" ? "Flow" : "Level"; }
 function unit(station) { return station.unit === "m3/s" ? "m³/s" : station.unit === "mASD" ? "m" : station.unit || ""; }
+// Each gauge's number on the public "Check for flooding" site (RLOIid in the EA station catalogue).
+// Separate flow gauges share the page of the level gauge at the same site. Testwood and the combined
+// Allbrook and Highbridge flow have no page of their own.
+const GAUGE_PAGES = {
+  "43165": 3374, "43113": 3325, "432130": 3325, "43108": 3330, "43109": 3329, "432210": 3329, "43111": 3327, "43116": 3322, "432310": 3322,
+  "43157": 3311, "43158": 3310, "432420": 3309, "43120": 3318, "432520": 3318, "43177": 3371,
+  E13810: 1161, E13533: 9219, E13363: 9207, "3101SE": 1054, E12450: 1052, E12430: 1048,
+};
 function gauge(station) {
   const key = station.station_id + kind(station), node = el("details", null, "gauge"); node.stationData = station; node.open = openGauges.has(key);
   const reading = station.measurement, status = Freshness.reading(station, reading ? chartTime(reading.observed_at, station) : NaN, Date.now());
@@ -67,7 +75,8 @@ function gauge(station) {
     if (station.statistic === "daily mean") body.append(el("p", "Covers 09:00 GMT to 09:00 GMT the following day.", "muted"));
     if (reading && station.problem) body.append(el("p", plain(station.problem), "muted"));
     if (reading && station.source) body.append(el("p", "Quality: " + (reading.quality || "not supplied") + (reading.completeness ? " · " + reading.completeness : ""), "muted"));
-    const source = el("a", "Environment Agency details"); source.href = station.source ? station.measure_id : "https://environment.data.gov.uk/flood-monitoring/id/stations/" + encodeURIComponent(station.station_id); source.target = "_blank"; source.rel = "noopener noreferrer"; body.append(source);
+    const page = GAUGE_PAGES[station.station_id];
+    if (page) { const link = el("a", "Environment Agency page for this gauge"); link.href = "https://check-for-flooding.service.gov.uk/station/" + page; link.target = "_blank"; link.rel = "noopener noreferrer"; body.append(link); }
   };
   node.addEventListener("toggle", () => { if (node.open) { openGauges.add(key); fill(); } else openGauges.delete(key); });
   return node;
