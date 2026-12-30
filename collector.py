@@ -19,8 +19,8 @@ STATIONS = {
     "43157": ("Bourne", "level"), "43158": ("Bourne", "level"),
     "43120": ("Ebble", "level"), "43177": ("Ebble", "level"),
     "432310": ("Wylye", "flow"), "432520": ("Ebble", "flow"),
-    "E13810": ("Test", "level"), "E13363": ("Test", "level"), "3327SE": ("Test", "flow"),
-    "3101SE": ("Itchen", "level"), "E12430": ("Itchen", "level"), "E12446": ("Itchen", "flow"),
+    "E13810": ("Test", "level"), "E13533": ("Test", "level"), "E13363": ("Test", "level"), "3327SE": ("Test", "flow"),
+    "3101SE": ("Itchen", "level"), "E12450": ("Itchen", "level"), "E12430": ("Itchen", "level"), "E12446": ("Itchen", "flow"),
 }
 CATALOGUE = BASE + "id/stations?lat=51.07&long=-1.60&dist=50&_limit=1000"
 HYDROLOGY = {

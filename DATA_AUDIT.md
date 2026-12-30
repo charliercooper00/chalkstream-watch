@@ -11,10 +11,10 @@ The EA provides this beta API under the Open Government Licence v3, without regi
 | Wylye | South Newton 43111; Brixton Deverill 43116 | Brixton Deverill 432310 | Two levels and flow returned observations |
 | Bourne | Tidworth Manor Bridge 43157; Idmiston 43158 | Salisbury Bourne WISKI 432420 (EA Hydrology) | Level, 15-minute flow and daily mean flow returned observations |
 | Ebble | Nunton Bridge 43120; Ebbesbourne Wake 43177 | Nunton Bridge 432520 | Two levels and flow returned observations |
-| Test (added 30 December) | Wherwell E13810; Longbridge E13363 | Testwood 3327SE | See below |
-| Itchen (added 30 December) | Easton 3101SE; Allbrook weir E12430 | Allbrook and Highbridge summed flow E12446 | See below |
+| Test (added 30 December) | Wherwell E13810; Stockbridge Side E13533; Longbridge E13363 | Testwood 3327SE | See below |
+| Itchen (added 30 December) | Easton 3101SE; Winchester City Mill E12450; Allbrook weir E12430 | Allbrook and Highbridge summed flow E12446 | See below |
 
-The Test and Itchen gauges come from the EA flood-monitoring API's "Test and Itchen" catchment. The Test level gauges are on the main river rather than its side channels. The Itchen flow is the EA's own sum for the Allbrook and Highbridge channels, not a figure calculated here. The private diary's river list and database rule still cover only the original five rivers.
+The Test and Itchen gauges come from the EA flood-monitoring API's "Test and Itchen" catchment. Stockbridge Side is on a side channel: on 30 December the Stockbridge Main gauge (E13523) returned no readings relative to its local gauge datum, only heights above sea level. For the same reason Winchester uses City Mill rather than Durngate (E12460), which returned no gauge-relative readings. The Itchen flow is the EA's own sum for the Allbrook and Highbridge channels, not a figure calculated here. The private diary's river list and database rule still cover only the original five rivers.
 
 The 2026-12-28 14:25 UTC refresh returned latest readings and nonempty histories for all 18 selected measures: ten EA flood-monitoring levels, two EA flood-monitoring flows and six EA Hydrology flows. The earlier 14:19 refresh had a missing latest value and five timed-out histories. All readings retain their own timestamps; a nonempty history does not imply gap-free coverage.
 
