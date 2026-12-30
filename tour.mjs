@@ -10,7 +10,7 @@ const TOURS = {
   ],
   diary: [
     ['#new-trip', 'Log a trip', 'It works with no signal. Your trip is kept on this phone and sent when you are back online.'],
-    ['#trip-list .trip, #no-trips', 'Your trips', 'They appear here. The weather and river levels are added for you, and you can edit or delete a trip.'],
+    ['#trip-list .trip, #no-trips', 'Your trips', 'They appear here. Weather and river levels are added for you. Tap Edit to change a trip or add photos.'],
     ['#signed-in .segments', 'Look back', 'See your year: when you went, what you caught and where.'],
     ['#export-panel', 'Keep a copy', 'Save your diary as a spreadsheet now and then.'],
     ['#account-panel', 'Your account', 'Change your password or sign out here.'],

@@ -43,3 +43,12 @@
 .bars{list-style:none;margin:0;padding:0;display:grid;gap:.6rem}.bars li{display:grid;grid-template-columns:8.5rem 1fr;gap:.6rem;align-items:center}
 .bar-name{font-weight:700}.bar-name small{display:block;font-weight:400;color:var(--soft)}
 .bar-track{display:flex;align-items:center;gap:.4rem;border-left:2px solid var(--ink);min-height:1.4rem}.bar{height:1.1rem;background:var(--purple)}
+/* Photos on a trip and in the trip form. */
+.photos{display:flex;flex-wrap:wrap;gap:.6rem;margin:.6rem 0 .4rem}.photos:empty{display:none}
+button.photo{width:5.6rem;height:5.6rem;min-height:0;padding:0;background:var(--line);overflow:hidden}.photo img{display:block;width:100%;height:100%;object-fit:cover;font-size:.8rem;font-weight:400}.photo img:not([src]){visibility:hidden}
+.photo.missing::after{content:"Needs signal";display:block;font-size:.85rem;margin-top:-3.6rem}
+.draft{display:grid;gap:.3rem}.draft button:last-child{min-height:2.75rem;padding:.2rem;border:0;background:none;color:var(--purple)}
+.field-name{font-weight:700}.form .file-button{display:grid;place-items:center;position:relative;min-height:2.9rem;margin-top:.3rem;border:3px dashed var(--ink);background:#fff;cursor:pointer}
+.form .file-button input{position:absolute;inset:0;height:100%;opacity:0;cursor:pointer}.file-button:focus-within{outline:3px solid var(--purple);outline-offset:2px}#photo-note:empty{display:none}
+.photo-view{border:4px solid var(--ink);background:var(--card);padding:.6rem;max-width:calc(100% - 1rem);max-height:calc(100% - 1rem)}.photo-view::backdrop{background:#17110fe6}
+.photo-view img{display:block;max-width:100%;max-height:calc(100dvh - 8rem);margin:0 auto .6rem}

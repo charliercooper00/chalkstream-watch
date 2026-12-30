@@ -15,31 +15,36 @@ export async function syncPending(store, userId, insert) {
 
 export function openQueue() {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open("chalkstream-private-outbox", 1);
-    request.onupgradeneeded = () => {
-      const store = request.result.createObjectStore("trips", {keyPath: "id"});
-      store.createIndex("user_id", "user_id");
+    const request = indexedDB.open("chalkstream-private-outbox", 2);
+    request.onupgradeneeded = event => {
+      const added = event.oldVersion < 1 ? ["trips", "photos"] : ["photos"];
+      for (const name of added) request.result.createObjectStore(name, {keyPath: "id"}).createIndex("user_id", "user_id");
     };
+    request.onblocked = () => reject(new Error("Close other copies of this app, then open it again."));
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {
       const db = request.result;
-      function transact(mode, operation) {
-        return new Promise((done, fail) => {
-          const tx = db.transaction("trips", mode);
-          const req = operation(tx.objectStore("trips"));
-          let result;
-          req.onsuccess = () => { result = req.result; };
-          tx.oncomplete = () => done(result);
-          tx.onerror = () => fail(tx.error);
-          tx.onabort = () => fail(tx.error || new Error("Storage transaction aborted"));
-        });
-      }
-      resolve({
-        add: trip => transact("readwrite", s => s.add(trip)),
-        replace: trip => transact("readwrite", s => s.put(trip)),
-        forUser: id => transact("readonly", s => s.index("user_id").getAll(id)),
-        remove: id => transact("readwrite", s => s.delete(id)),
-      });
+      db.onversionchange = () => db.close(); // Lets a newer release open in another window.
+      const box = name => {
+        function transact(mode, operation) {
+          return new Promise((done, fail) => {
+            const tx = db.transaction(name, mode);
+            const req = operation(tx.objectStore(name));
+            let result;
+            req.onsuccess = () => { result = req.result; };
+            tx.oncomplete = () => done(result);
+            tx.onerror = () => fail(tx.error);
+            tx.onabort = () => fail(tx.error || new Error("Storage transaction aborted"));
+          });
+        }
+        return {
+          add: trip => transact("readwrite", s => s.add(trip)),
+          replace: trip => transact("readwrite", s => s.put(trip)),
+          forUser: id => transact("readonly", s => s.index("user_id").getAll(id)),
+          remove: id => transact("readwrite", s => s.delete(id)),
+        };
+      };
+      resolve({...box("trips"), photos: box("photos")});
     };
   });
 }

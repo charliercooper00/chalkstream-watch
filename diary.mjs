@@ -1,6 +1,7 @@
 import { config } from './config.js';
 import { missingConditions, riverText, weatherText, weatherUrl } from './conditions.mjs';
 import { renderLookback } from './lookback.mjs';
+import { joinPhotos, MOST, onlinePhotos, shrink } from './photos.mjs';
 import { problemEmail } from './report.mjs';
 import { editableFields, openQueue, readAll, sameOuting, sameSpelling, sendTrip, sessionState, syncPending, tripFromForm, tripsToCsv, SPECIES, usedBefore } from './diary-core.mjs';
 
@@ -11,6 +12,9 @@ let client, queue, user = null, live = false, syncing = false, connecting = null
 let shown = []; // Every trip on screen, waiting ones first, as [trip, waiting].
 let tripRefresh = 0, snapshot = null, filling = false;
 const weatherTried = new Set(); // One request per trip each time the app is opened.
+let online = null, photos = new Map(); // Online photo files, and every known photo by trip.
+let draft = [], preparing = Promise.resolve(); // Photos in the trip form.
+const photoUrls = new Map();
 let editing = null; // The trip being corrected in the form, or null when adding a new one.
 // Who was last signed in here, so trips can be logged while an expired login cannot be renewed.
 const OWNER_KEY = 'chalkstream-diary-owner';
@@ -29,8 +33,11 @@ async function refreshQueue() {
   if (!user) return;
   const owner = user.id; const pending = await queue.forUser(owner);
   if (!user || user.id !== owner) return [];
-  $('queue-status').textContent = pending.length === 1 ? '1 trip waiting to sync' : `${pending.length} trips waiting to sync`;
-  $('queue-row').hidden = !pending.length; $('diary-count').hidden = !pending.length; $('diary-count').textContent = pending.length;
+  const unsent = (await queue.photos.forUser(owner)).filter(photo => !photo.sent).length;
+  if (!user || user.id !== owner) return [];
+  const count = (n, name) => n ? [`${n} ${name}${n === 1 ? '' : 's'}`] : [], waiting = pending.length + unsent;
+  $('queue-status').textContent = `${[...count(pending.length, 'trip'), ...count(unsent, 'photo')].join(' and ')} waiting to sync`;
+  $('queue-row').hidden = !waiting; $('diary-count').hidden = !waiting; $('diary-count').textContent = waiting;
   return pending;
 }
 async function refreshTrips() {
@@ -40,11 +47,16 @@ async function refreshTrips() {
   if (!user || user.id !== owner || refresh !== tripRefresh) return;
   const list = $('trip-list'), waiting = pending.map(trip => [trip, true]);
   const show = items => { shown = items; list.replaceChildren(...items.map(item => tripCard(...item))); $('no-trips').hidden = items.length > 0; showLookback(); };
+  const kept = await queue.photos.forUser(owner); if (!user || user.id !== owner || refresh !== tripRefresh) return;
+  photos = joinPhotos(kept, null);
   show(waiting);
   if (!live) return;
-  const data = await readTrips();
+  // Trips still show if the photos cannot be listed.
+  const [data, stored] = await Promise.all([readTrips(), online.list(owner).catch(() => null)]);
   if (!user || user.id !== owner || refresh !== tripRefresh) return;
   keepLists([...pending, ...data]);
+  photos = joinPhotos(kept, stored);
+  if (stored) for (const photo of kept) if (photo.sent && !stored.some(p => p.id === photo.id)) queue.photos.remove(photo.id).catch(() => {});
   show([...waiting, ...data.filter(trip => !pending.some(p => p.id === trip.id)).map(trip => [trip, false])]);
   fillConditions(data).catch(() => { /* Weather and levels are extras; the next visit tries again. */ });
 }
@@ -69,12 +81,75 @@ function tripCard(trip, waiting) {
     for (const reading of river) box.append(make('p', riverText(reading)));
     card.append(box);
   }
+  const pictures = photos.get(trip.id) || [];
+  if (pictures.length) { const box = make('div', '', 'photos'); box.append(...pictures.map((photo, i) => thumbnail(photo, `Photo ${i + 1}, ${trip.river}, ${day}`))); card.append(box); }
   if (waiting) card.append(make('p', 'Waiting to sync', 'badge'));
   const actions = make('div', '', 'trip-actions');
   for (const [text, action] of [['Edit', async () => startEdit(trip, waiting)], ['Delete', () => deleteTrip(trip, waiting)]]) {
     const button = make('button', text); button.type = 'button'; button.setAttribute('aria-label', `${text} trip on ${day}, ${trip.river}`); button.addEventListener('click', () => action().catch(report)); actions.append(button);
   }
   card.append(actions); return card;
+}
+// A photo is fetched once, when its trip is first on screen, then kept on the phone for use without signal.
+const onScreen = new IntersectionObserver(entries => { for (const {isIntersecting, target} of entries) if (isIntersecting) { onScreen.unobserve(target); target.load(); } }, {rootMargin: '300px'});
+async function photoUrl(photo) {
+  if (photoUrls.has(photo.id)) return photoUrls.get(photo.id);
+  let bytes = photo.bytes;
+  if (!bytes) {
+    if (!live) throw new Error('This photo needs a connection the first time.');
+    const owner = user.id; bytes = await online.fetch(photo);
+    if (user?.id !== owner) throw new Error('Account changed.');
+    photo.bytes = bytes; queue.photos.replace({...photo, sent: true}).catch(() => { /* It can be fetched again. */ });
+  }
+  if (!photoUrls.has(photo.id)) photoUrls.set(photo.id, URL.createObjectURL(new Blob([bytes], {type: 'image/jpeg'})));
+  return photoUrls.get(photo.id);
+}
+function thumbnail(photo, label) {
+  const button = document.createElement('button'), image = document.createElement('img'); button.type = 'button'; button.className = 'photo'; image.alt = label; button.append(image);
+  button.load = () => photoUrl(photo).then(url => { image.src = url; }).catch(() => { button.classList.add('missing'); });
+  button.addEventListener('click', () => openPhoto(photo, label).catch(report)); onScreen.observe(button); return button;
+}
+let viewed = null;
+async function openPhoto(photo, label) {
+  const image = $('photo-view').querySelector('img'); image.src = await photoUrl(photo); image.alt = label; viewed = photo; $('photo-view').showModal();
+}
+function forgetPhotos() { for (const url of photoUrls.values()) URL.revokeObjectURL(url); photoUrls.clear(); photos = new Map(); if ($('photo-view').open) $('photo-view').close(); $('photo-view').querySelector('img').removeAttribute('src'); viewed = null; }
+function showDraft() {
+  $('draft-photos').replaceChildren(...draft.map((photo, i) => {
+    const box = document.createElement('div'), remove = document.createElement('button'), name = `Photo ${i + 1}`; box.className = 'draft'; remove.type = 'button'; remove.textContent = 'Remove'; remove.setAttribute('aria-label', `Remove photo ${i + 1}`);
+    remove.addEventListener('click', () => { draft = draft.filter(p => p !== photo); $('photo-note').textContent = ''; showDraft(); }); box.append(thumbnail(photo, name), remove); return box;
+  }));
+  $('add-photo').hidden = draft.length >= MOST;
+}
+async function addPhotos(files) {
+  const note = $('photo-note'), list = draft, room = MOST - draft.length; note.textContent = 'Preparing photo…';
+  try {
+    for (const file of files.slice(0, room)) {
+      const bytes = await shrink(file); if (draft !== list) return; // The form was closed meanwhile.
+      list.push({id: crypto.randomUUID(), bytes, sent: false});
+    }
+    note.textContent = files.length > room ? `A trip can have up to ${MOST} photos.` : '';
+  } catch (error) { note.textContent = error.message; }
+  if (draft === list) showDraft();
+}
+// Save the form's photos with their trip: new ones wait here until sent, and removed ones go from both places.
+async function saveDraft(trip, chosen) {
+  const before = photos.get(trip.id) || [];
+  await removePhotos(before.filter(photo => !chosen.some(p => p.id === photo.id)));
+  for (const photo of chosen) if (!before.some(p => p.id === photo.id)) await queue.photos.add({...photo, trip: trip.id, user_id: user.id});
+}
+async function removePhotos(list) {
+  if (live) await online.remove(list.filter(photo => photo.sent !== false));
+  for (const photo of list) await queue.photos.remove(photo.id);
+}
+async function sendPhotos(owner) {
+  let sent = 0;
+  for (const photo of await queue.photos.forUser(owner)) {
+    if (photo.sent) continue;
+    if (!user || user.id !== owner) throw new Error('Account changed; sync stopped.');
+    await online.send(photo); await queue.photos.replace({...photo, sent: true}); sent++;
+  }
+  return sent;
 }
 function readTrips() {
   return readAll(async (from, to) => check(await client.from('fishing_trips').select('*').order('fishing_date', {ascending:false}).order('id').range(from, to)));
@@ -136,6 +211,7 @@ function fillPlaces(value) { fillChoice('place', lists().places, value, 'Add a n
 function chosen(id, names) { const value = $(`${id}-choice`).value; return value === OTHER ? sameSpelling($(`${id}-other`).querySelector('input').value, names) : value; }
 function openForm(trip = {}) {
   fillPlaces(trip.location || ''); fillChoice('fish', lists().fish, trip.species || '', 'Other…');
+  draft = [...(photos.get(trip.id) || [])]; $('photo-note').textContent = ''; showDraft();
   showEditing(); $('trip-panel').hidden = false; $('new-trip').hidden = true;
   $('trip-panel').scrollIntoView({block: 'start'});
 }
@@ -144,7 +220,7 @@ function newTrip() {
   const now = new Date(); form.elements.fishing_date.value = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-');
   openForm();
 }
-function closeForm() { editing = null; $('trip-form').reset(); $('trip-panel').hidden = true; $('new-trip').hidden = false; scrollTo(0, 0); }
+function closeForm() { editing = null; draft = []; $('trip-form').reset(); $('trip-panel').hidden = true; $('new-trip').hidden = false; scrollTo(0, 0); }
 function showEditing() {
   $('trip-heading').textContent = editing ? 'Edit trip' : 'Log a trip';
   $('save-trip').textContent = editing ? 'Save changes' : 'Save trip';
@@ -164,6 +240,7 @@ async function deleteTrip(trip, waiting) {
   if (syncing) throw new Error('Trips are syncing. Try again in a moment.');
   if (!waiting && !live) throw new Error('Deleting a synced trip needs a connection.');
   if (!confirm(`Delete the trip on ${trip.fishing_date} (${trip.river})? This cannot be undone.`)) return;
+  await removePhotos(photos.get(trip.id) || []);
   if (waiting) await queue.remove(trip.id);
   // A trip may have reached the diary even if it still looked unsent here, so remove both when possible.
   if (live) check(await client.from('fishing_trips').delete().eq('id', trip.id));
@@ -184,14 +261,17 @@ async function exportDiary(format) {
     type = 'application/json';
   }
   if (!user || user.id !== owner) throw new Error('Account changed; export stopped.');
-  const file = new File([content], `fishing-diary-${new Date().toISOString().slice(0, 10)}.${format}`, {type});
+  if (await handOver(new File([content], `fishing-diary-${new Date().toISOString().slice(0, 10)}.${format}`, {type}))) status(`Exported ${trips.length} ${trips.length === 1 ? 'trip' : 'trips'}.`);
+}
+// True when the browser saves the file itself, so the page should say so.
+async function handOver(file) {
   // Home screen apps have no downloads list, so offer the share sheet (Save to Files, email) there.
   if (matchMedia('(display-mode: standalone)').matches && navigator.canShare?.({files: [file]})) {
-    try { await navigator.share({files: [file]}); return; } catch (error) { if (error.name === 'AbortError') return; }
+    try { await navigator.share({files: [file]}); return false; } catch (error) { if (error.name === 'AbortError') return false; }
   }
   const link = document.createElement('a'); link.href = URL.createObjectURL(file); link.download = file.name;
   link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 60000);
-  status(`Exported ${trips.length} ${trips.length === 1 ? 'trip' : 'trips'}.`);
+  return true;
 }
 async function sync() {
   if (!user || syncing || !live) return;
@@ -201,7 +281,8 @@ async function sync() {
       if (!user || user.id !== owner) throw new Error('Account changed; sync stopped.');
       await sendTrip(trip, async record => check(await client.from('fishing_trips').upsert(record, {onConflict:'id', ignoreDuplicates:true})), updateTrip);
     });
-    if (user && user.id === owner) { if (sent) status(sent === 1 ? 'Trip synced to your diary.' : `${sent} trips synced to your diary.`); await refreshTrips(); }
+    const pictures = await sendPhotos(owner);
+    if (user && user.id === owner) { if (pictures && !sent) status(pictures === 1 ? 'Photo saved to your diary.' : `${pictures} photos saved to your diary.`); if (sent) status(sent === 1 ? 'Trip synced to your diary.' : `${sent} trips synced to your diary.`); await refreshTrips(); }
   } finally { syncing = false; }
 }
 async function refreshFavourites() {
@@ -235,6 +316,7 @@ async function showSession(next) {
   if (live) remember(user);
   if (!user) { closeForm(); $('diary-count').hidden = true; }
   showReport(); $('sign-in').hidden = !!user; $('signed-in').hidden = !user;
+  if (!user) forgetPhotos();
   shown = []; $('trip-list').replaceChildren(); $('lookback').replaceChildren(); $('favourite-list').replaceChildren();
   if (!user) { status('Sign in with your invitation.'); return; }
   $('account-name').textContent = user.email || 'Signed in';
@@ -258,7 +340,7 @@ async function start() {
   if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(config.supabaseUrl) || config.publishableKey.startsWith('sb_secret_')) throw new Error('Invalid public account configuration.');
   const { createClient } = await import('./vendor/supabase-js-2.57.4.mjs');
   client = createClient(config.supabaseUrl, config.publishableKey, {auth: {storageKey: AUTH_KEY}});
-  queue = await openQueue();
+  queue = await openQueue(); online = onlinePhotos(client);
   $('account-area').hidden = false;
   try {
     snapshot = await (await fetch('data/snapshot.json')).json();
@@ -272,32 +354,38 @@ async function start() {
   } catch { status('Station list unavailable; diary entries can still be recorded.'); }
   $('sign-in').addEventListener('submit', async event => { event.preventDefault(); const form = event.currentTarget; try { const f=formData(form); check(await client.auth.signInWithPassword(f)); form.reset(); } catch(e) { report(e); } });
   $('sign-out').addEventListener('click', async () => { try {
-    if (!user) return; const pending = await queue.forUser(user.id);
-    if (pending.length && !confirm(`Signing out removes ${pending.length} unsynced ${pending.length === 1 ? 'trip' : 'trips'} from this phone. Continue?`)) return;
+    if (!user) return; const pending = await queue.forUser(user.id), pictures = await queue.photos.forUser(user.id);
+    if (!$('queue-row').hidden && !confirm(`Signing out removes ${$('queue-status').textContent.replace(' waiting to sync', '')} not yet synced from this phone. Continue?`)) return;
     if (!live) {
       // The server cannot be told without signal, but this device must still forget the login.
       // Reloading also stops any login renewal that is still being retried.
       for (const trip of pending) await queue.remove(trip.id);
+      for (const photo of pictures) await queue.photos.remove(photo.id);
       localStorage.removeItem(AUTH_KEY); remember(null); location.reload(); return;
     }
     check(await client.auth.signOut({scope:'local'}));
     remember(null);
     for (const trip of pending) await queue.remove(trip.id);
+    for (const photo of pictures) await queue.photos.remove(photo.id);
     await showSession({user: null, live: false});
   } catch(e) { report(e); } });
   $('profile-form').addEventListener('submit', async event => { event.preventDefault(); try { check(await client.from('profiles').upsert({id:user.id, display_name:formData(event.currentTarget).display_name})); status('Display name saved.'); } catch(e) { report(e); } });
   $('password-form').addEventListener('submit', async event => { event.preventDefault(); const form = event.currentTarget, button = form.querySelector('button'); button.disabled = true; $('password-status').textContent = 'Saving password…'; try { check(await client.auth.updateUser({password:formData(form).password})); form.reset(); $('password-status').textContent = 'Password saved successfully.'; } catch(e) { $('password-status').textContent = 'Password was not saved: ' + (e.message || 'Please try again.'); } finally { button.disabled = false; } });
   $('favourite-form').addEventListener('submit', async event => { event.preventDefault(); try { check(await client.from('favourites').upsert({user_id:user.id, station_key:formData(event.currentTarget).station}, {onConflict:'user_id,station_key', ignoreDuplicates:true})); await refreshFavourites(); } catch(e) { report(e); } });
-  $('trip-form').addEventListener('submit', async event => { event.preventDefault(); try {
+  $('trip-form').addEventListener('submit', async event => { event.preventDefault(); $('save-trip').disabled = true; try {
+    await preparing;
     if (!user) throw new Error('Sign in first.');
-    const form=event.currentTarget; const f=formData(form), known=lists(); f.location = chosen('place', known.places); f.species = chosen('fish', known.fish);
+    const form=$('trip-form'), chosenPhotos = draft; const f=formData(form), known=lists(); f.location = chosen('place', known.places); f.species = chosen('fish', known.fish);
     const trip = tripFromForm(f, editing?.id || crypto.randomUUID(), user.id);
-    if (editing) { await saveEdit(trip); closeForm(); status('Changes saved.'); }
-    else { await queue.add(trip); closeForm(); status(live ? 'Trip saved.' : 'Trip saved on this phone. It will sync when you are back online.'); }
+    if (editing) { await saveEdit(trip); await saveDraft(trip, chosenPhotos); closeForm(); status('Changes saved.'); }
+    else { await queue.add(trip); closeForm(); await saveDraft(trip, chosenPhotos).catch(() => { throw new Error('The trip is saved, but this phone had no room for the photo.'); }); status(live ? 'Trip saved.' : 'Trip saved on this phone. It will sync when you are back online.'); }
     await refreshQueue();
     try { await refreshTrips(); } catch { status('Trip saved on this device; online diary is unavailable.'); }
-    if (live) sync().catch(() => status('Trip saved on this device; sync will retry when available.'));
-  } catch(e) { report(e); } });
+    if (live) sync().catch(() => status('Saved on this device; sync will retry when available.'));
+  } catch(e) { report(e); } finally { $('save-trip').disabled = false; } });
+  $('add-photo').querySelector('input').addEventListener('change', event => { const files = [...event.target.files]; event.target.value = ''; preparing = preparing.then(() => addPhotos(files)); });
+  $('photo-close').addEventListener('click', () => $('photo-view').close());
+  $('photo-share').addEventListener('click', async () => { try { const blob = await (await fetch(await photoUrl(viewed))).blob(); await handOver(new File([blob], `fishing-photo-${viewed.id.slice(0, 8)}.jpg`, {type: 'image/jpeg'})); } catch (e) { report(e); } });
   for (const choice of document.querySelectorAll('[name=diary-view]')) choice.addEventListener('change', showLookback);
   $('trip-form').elements.river.addEventListener('change', () => fillPlaces(''));
   for (const id of ['place', 'fish']) $(`${id}-choice`).addEventListener('change', () => showOther(id, true));

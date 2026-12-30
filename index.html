@@ -49,8 +49,9 @@
               <label id="fish-other" class="wide" hidden>Which fish? <input name="species" maxlength="100"></label>
               <label class="wide">Method or fly <input name="method" maxlength="120"></label>
               <label class="wide">Notes <textarea name="notes" maxlength="5000" rows="4"></textarea></label>
+              <div class="wide"><span class="field-name">Photos</span><div id="draft-photos" class="photos"></div><label id="add-photo" class="file-button">Add a photo<input type="file" accept="image/*" multiple></label><p id="photo-note" class="muted" role="status"></p></div>
               <button id="save-trip" class="primary">Save trip</button><button id="cancel-edit" type="button">Cancel</button>
-              <p class="muted wide">Without signal, trips are kept on this phone, unencrypted, until they sync.</p>
+              <p class="muted wide">Without signal, trips are kept on this phone, unencrypted, until they sync. Photos stay on it until you sign out.</p>
             </form>
           </div>
           <div id="queue-row" class="warning queue" hidden><p id="queue-status" role="status"></p><button id="sync-trips" type="button">Sync now</button></div>
@@ -62,7 +63,7 @@
           <p class="muted credit">Weather and river levels are added once a trip is over and there is signal. Weather is an estimate for the river, not a measurement, by <a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).</p>
           </div>
           <details class="panel"><summary>Favourite gauges</summary><ul id="favourite-list" class="plain-list"></ul><form id="favourite-form" class="form"><label class="wide">Gauge <select name="station" required></select></label><button>Add favourite</button></form></details>
-          <details id="export-panel" class="panel"><summary>Export your diary</summary><p class="muted">Trips are not backed up automatically, so keep a copy now and then. The full copy also includes your favourites.</p><div class="button-row"><button id="export-csv" type="button">Spreadsheet (CSV)</button><button id="export-json" type="button">Full copy (JSON)</button></div></details>
+          <details id="export-panel" class="panel"><summary>Export your diary</summary><p class="muted">Trips are not backed up automatically, so keep a copy now and then. The full copy also includes your favourites. Photos are not included: open one and tap Save or share.</p><div class="button-row"><button id="export-csv" type="button">Spreadsheet (CSV)</button><button id="export-json" type="button">Full copy (JSON)</button></div></details>
           <details id="account-panel" class="panel"><summary>Account</summary><p>Signed in as <span id="account-name"></span></p>
             <form id="profile-form" class="form"><label class="wide">Display name <input name="display_name" maxlength="80" required></label><button>Save name</button></form>
             <form id="password-form" class="form"><label class="wide">New password <input name="password" type="password" minlength="8" autocomplete="new-password" required></label><button>Save password</button><p id="password-status" class="wide" role="status"></p></form>
@@ -72,6 +73,7 @@
     </section>
   </main>
 
+  <dialog id="photo-view" class="photo-view" aria-label="Photo"><img alt=""><div class="button-row"><button id="photo-share" type="button">Save or share</button><button id="photo-close" type="button">Close</button></div></dialog>
   <dialog id="help" class="help-box" aria-labelledby="help-title"><div class="panel">
     <h3 id="help-title">Help</h3>
     <button id="help-tour" class="primary big" type="button">Show me round</button>
