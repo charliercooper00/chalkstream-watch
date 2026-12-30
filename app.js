@@ -91,7 +91,12 @@ async function init() {
 init();
 // An app opened from the home screen can resume without reloading, so check again when it returns.
 document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - loadedAt > 600000) init(); });
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("./service-worker.js").catch(() => {});
+if ("serviceWorker" in navigator) {
+  const updating = Boolean(navigator.serviceWorker.controller);
+  // A new release has been saved. Show it now, unless a trip is being written; then it waits for the next visit.
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (updating && document.getElementById("trip-panel").hidden) location.reload(); });
+  navigator.serviceWorker.register("./service-worker.js").catch(() => {});
+}
 document.querySelectorAll("[name=history-window]").forEach(button => button.addEventListener("change", event => { chartDays = Number(event.target.value); if (snapshot) render(); }));
 
 // Two views share one page, so both are saved for use without signal.

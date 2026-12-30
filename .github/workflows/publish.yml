@@ -52,6 +52,8 @@ jobs:
           mkdir -p _site/data
           cp index.html styles.css diary.css freshness.js app.js diary.mjs diary-core.mjs conditions.mjs lookback.mjs service-worker.js manifest.webmanifest _site/
           cp -r icons vendor _site/
+          sed -i "s/^const VERSION = 'dev';/const VERSION = '${GITHUB_SHA}';/" _site/service-worker.js
+          grep -q "$GITHUB_SHA" _site/service-worker.js
           python3 write_config.py _site/config.js
           cp data/snapshot.json _site/data/
       - uses: actions/upload-pages-artifact@v4
