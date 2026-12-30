@@ -3,7 +3,7 @@ name: Collect and publish
 # Snapshots are published as a site artifact and are never committed to the repository.
 on:
   schedule:
-    - cron: '17 * * * *' # Away from the top of the hour, when GitHub is busiest.
+    - cron: '23 * * * *' # Away from the top of the hour, when GitHub is busiest.
   push: # Every branch checks that collection works; only main is published.
   workflow_dispatch:
 permissions:
