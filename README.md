@@ -55,6 +55,8 @@ The latest local run passed **15 Python collector tests**, **11 JavaScript diary
 
 These results do **not** establish production security or complete offline support. A real network-loss test of the diary on a phone, cross-device testing, two-account API tests and an invitation-email test are outstanding. Browser storage for unsent trips is unencrypted and relies on device security. Initial sign-in requires connectivity, favourites currently require connectivity, and synced trips are not cached for offline viewing. Trips can be deleted and exported as CSV or JSON. Editing, account deletion and email backups remain planned.
 
+To check that two real accounts are kept apart, create two throwaway accounts in a test project, fill in `config.js`, and run `python3 supabase/tests/two_accounts.py`. It asks for both logins, tries to read and change the other account's records through the API, and removes its own test records afterwards.
+
 ## Data and limitations
 
 The live page tracks 26 selected measures from the EA flood-monitoring and Hydrology APIs. The example snapshot in this repository holds 24 of them, collected on 30 December 2026 before the Stockbridge and Winchester gauges were added. The six Hydrology series in it (Avon, Nadder and Bourne flows) are earlier readings from 28 December, because that API refused the refresh. Availability varies by gauge and gaps can occur; a missing reading is not evidence of safe or dry conditions. River level is gauge-relative and should not be directly compared across gauges. Flow and level are distinct quantities. Some readings are unchecked and can be revised. No independent scientific validation or water-quality inference has been performed.
