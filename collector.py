@@ -30,8 +30,15 @@ HYDROLOGY = {
 }
 
 
+# One point per river, the same as RIVER_POINTS in conditions.mjs. The weather model's squares are several km across.
+RAIN_POINTS = {
+    "Hampshire Avon": (51.12, -1.79), "Nadder": (51.07, -1.97), "Wylye": (51.13, -1.98), "Bourne": (51.14, -1.72),
+    "Ebble": (51.03, -1.86), "Test": (51.11, -1.49), "Itchen": (51.05, -1.31),
+}
+
+
 def get_json(url):
-    if urlparse(url).hostname != "environment.data.gov.uk":
+    if urlparse(url).hostname not in ("environment.data.gov.uk", "api.open-meteo.com"):
         raise ValueError("Unexpected API host")
     url = url.replace("http://", "https://", 1)
     req = Request(url, headers={"User-Agent": "ChalkstreamWatch/0.1 environmental portfolio", "Accept": "application/json"})
@@ -215,6 +222,36 @@ def collect_station(station, river, parameter, since=None, earlier_range=None):
     return result
 
 
+def parse_rain(reply, rivers, today):
+    """Daily rain totals per river, in the order asked for: two days gone, today and the days ahead."""
+    places = reply if isinstance(reply, list) else [reply]
+    if len(places) != len(rivers):
+        raise ValueError("Unexpected number of forecasts")
+    result = {}
+    for river, place in zip(rivers, places):
+        daily = place["daily"]
+        chances = daily.get("precipitation_probability_max") or [None] * len(daily["time"])
+        days = [{"date": day, "mm": round(mm, 1), "chance": chance} for day, mm, chance in zip(daily["time"], daily["precipitation_sum"], chances)
+                if isinstance(mm, (int, float)) and math.isfinite(mm) and mm >= 0]
+        if sum(day["date"] >= today for day in days) < 3:
+            raise ValueError("Forecast too short")
+        result[river] = days
+    return result
+
+
+def collect_rain(earlier):
+    """The rain forecast for every river in one request. Keeps the earlier one, with its own time, if that fails."""
+    now = datetime.now(timezone.utc)
+    query = urlencode({"latitude": ",".join(str(p[0]) for p in RAIN_POINTS.values()), "longitude": ",".join(str(p[1]) for p in RAIN_POINTS.values()),
+                       "daily": "precipitation_sum,precipitation_probability_max", "past_days": 2, "forecast_days": 6, "timezone": "Europe/London"}, safe=",/")
+    try:
+        rivers = parse_rain(get_json("https://api.open-meteo.com/v1/forecast?" + query), list(RAIN_POINTS), now.date().isoformat())
+    except Exception as exc:
+        print("Rain forecast unavailable: " + type(exc).__name__, file=sys.stderr)
+        return earlier
+    return {"made_at": now.isoformat(), "source": "Open-Meteo.com, CC BY 4.0", "rivers": rivers}
+
+
 def main():
     data = get_json(CATALOGUE)
     if data.get("meta", {}).get("next"):
@@ -238,16 +275,18 @@ def main():
                     for wid, (river, label, guid) in HYDROLOGY.items() for period in (900, 86400)]
         records = [f.result() for f in as_completed(futures)]
     records += [missing_station(sid, *STATIONS[sid]) for sid in missing]
+    rain = collect_rain(previous.get("rain"))
     if not any(r["measurement"] for r in records):
         raise RuntimeError("No observations retrieved; existing snapshot preserved.")
     records = retain_previous_on_error(records, previous)
     snapshot = {"generated_at": datetime.now(timezone.utc).isoformat(), "source": "Environment Agency flood and river level data from the real-time data API (Beta)",
-                "licence": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/", "stations": sorted(records, key=lambda x: (x["river"], x["station"]))}
+                "licence": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/", "stations": sorted(records, key=lambda x: (x["river"], x["station"])), "rain": rain}
     target.parent.mkdir(exist_ok=True)
     temp = target.with_suffix(".tmp")
     temp.write_text(json.dumps(snapshot, separators=(",", ":")) + "\n", encoding="utf-8")
     temp.replace(target)
     print(f"Saved {len(records)} measures; {sum(r['measurement'] is not None for r in records)} with readings to {target}")
+    print("Rain (mm): " + ("; ".join(f"{river} " + ", ".join(f"{d['date'][5:]} {d['mm']}" for d in days) for river, days in rain["rivers"].items()) if rain else "none"))
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../freshness.js';
 
-const {reading, snapshotWarning, trend, height} = globalThis.Freshness;
+const {reading, snapshotWarning, trend, height, rainOutlook} = globalThis.Freshness;
 const now = Date.parse('2026-12-28T12:00:00Z'), hoursAgo = h => now - h * 3600000;
 const gauge = {measurement: {value: 1}}, daily = {measurement: {value: 1}, statistic: 'daily mean'};
 
@@ -42,4 +42,11 @@ test('height uses the typical range only where there is one', () => {
   const at = value => height({typical_range: {low: 0.3, high: 0.5}, measurement: {value}});
   assert.deepEqual([at(0.234), at(0.3), at(0.5), at(0.51)], ['Low', 'Normal', 'Normal', 'High']);
   assert.equal(height({measurement: {value: 1}}), ''); assert.equal(height({typical_range: {low: 0, high: 1}, measurement: null}), '');
+});
+test('the rain outlook drops days gone by and totals the two before today', () => {
+  const days = ['28', '29', '30', '31'].map((day, i) => ({date: `2026-12-${day}`, mm: i + 0.5, chance: 50})).concat({date: '2027-01-01', mm: 9, chance: 90});
+  const outlook = rainOutlook(days, '2026-12-30');
+  assert.equal(outlook.before, 2); assert.deepEqual(outlook.ahead.map(day => day.name), ['Today', 'Thu', 'Fri']);
+  const later = rainOutlook(days, '2027-01-02'); assert.equal(later.before, 12.5); assert.deepEqual(later.ahead, []);
+  assert.equal(rainOutlook(days, '2026-12-28').before, null);
 });

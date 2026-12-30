@@ -93,13 +93,28 @@ function gauge(station) {
   node.addEventListener("toggle", () => { if (node.open) { openGauges.add(key); fill(); } else openGauges.delete(key); });
   return node;
 }
+// Rain so far and to come. Bars share one scale, so rivers and days can be compared.
+function rainForecast(river) {
+  const rain = snapshot.rain, days = rain?.rivers?.[river]; if (!days) return null;
+  const outlook = Freshness.rainOutlook(days, new Date().toLocaleDateString("en-CA", {timeZone: "Europe/London"})); if (!outlook.ahead.length) return null;
+  const most = Math.max(10, ...Object.values(rain.rivers).flat().map(day => day.mm)), box = el("div", null, "rain"), head = el("p", null, "rain-head"), list = el("ol");
+  head.append(el("b", "Rain forecast"), el("span", outlook.before === null ? "" : `Last 2 days: ${outlook.before} mm`));
+  for (const day of outlook.ahead) {
+    const item = el("li"), plot = el("span", null, "rain-plot"), bar = el("span", null, "rain-bar"); bar.style.height = `${day.mm / most * 100}%`; plot.append(bar);
+    if (day.chance != null) item.title = `${day.chance}% chance of rain`;
+    item.append(plot, el("strong", day.mm < 0.2 ? "Dry" : day.mm < 10 ? String(day.mm) : String(Math.round(day.mm))), el("span", day.name)); list.append(item);
+  }
+  box.append(head, list);
+  if (Date.now() - Date.parse(rain.made_at) > 86400000) box.append(el("p", "Forecast from " + dateText(rain.made_at), "badge"));
+  return box;
+}
 function render() {
   elements.filters.replaceChildren();
   for (const river of RIVERS) { const button = el("button", river); button.type="button"; button.setAttribute("aria-pressed", String(river === selected)); button.addEventListener("click", () => {selected = river; saveRiver(river); render(); const active = [...elements.filters.children].find(x => x.textContent === river); active?.focus();}); elements.filters.append(button); }
   const order = station => (station.parameter === "level" ? 0 : station.statistic === "daily mean" ? 2 : 1);
   const groups = RIVERS.filter(river => river !== "All" && (selected === "All" || river === selected)).map(river => {
     const records = snapshot.stations.filter(s => s.river === river).sort((a, b) => order(a) - order(b)); if (!records.length) return null;
-    const group = el("section", null, "river-group"), list = el("div", null, "gauges"); list.append(...records.map(gauge)); group.append(el("h3", river), list); return group;
+    const group = el("section", null, "river-group"), list = el("div", null, "gauges"); list.append(...records.map(gauge)); const rain = rainForecast(river); group.append(el("h3", river), ...(rain ? [rain] : []), list); return group;
   }).filter(Boolean);
   elements.results.replaceChildren(...(groups.length ? groups : [el("p", "No gauges available for this river.")]));
 }

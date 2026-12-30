@@ -50,5 +50,13 @@ globalThis.Freshness = (() => {
     return value < range.low ? "Low" : value > range.high ? "High" : "Normal";
   }
 
-  return {reading, snapshotWarning, trend, height};
+  // days: {date: "YYYY-MM-DD", mm, chance}. A saved forecast keeps working offline, minus the days gone by.
+  function rainOutlook(days, today) {
+    const shift = n => { const date = new Date(today + "T12:00:00Z"); date.setUTCDate(date.getUTCDate() + n); return date.toISOString().slice(0, 10); };
+    const past = days.filter(day => day.date === shift(-1) || day.date === shift(-2));
+    const ahead = days.filter(day => day.date >= today).slice(0, 5).map(day => ({...day, name: day.date === today ? "Today" : new Date(day.date + "T12:00:00Z").toLocaleDateString("en-GB", {weekday: "short", timeZone: "UTC"})}));
+    return {ahead, before: past.length === 2 ? Math.round((past[0].mm + past[1].mm) * 10) / 10 : null};
+  }
+
+  return {reading, snapshotWarning, trend, height, rainOutlook};
 })();

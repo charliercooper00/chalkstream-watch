@@ -5,7 +5,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from collector import missing_station, choose_measure, parse_reading, parse_history, parse_hydrology, collect_station, collect_hydrology, retain_previous_on_error, get_json, parse_range, typical_range
+from collector import missing_station, choose_measure, parse_reading, parse_history, parse_hydrology, collect_station, collect_hydrology, retain_previous_on_error, get_json, parse_range, typical_range, parse_rain, collect_rain, RAIN_POINTS
 
 
 class CollectorTests(unittest.TestCase):
@@ -67,6 +67,28 @@ class CollectorTests(unittest.TestCase):
             self.assertIsNone(typical_range("1", None, date(2026, 12, 30)))
         with patch("collector.get_json", return_value={"items": {"stageScale": {"typicalRangeLow": 0.2, "typicalRangeHigh": 0.5}}}):
             self.assertEqual(typical_range("1", earlier, date(2026, 12, 30)), {"low": 0.2, "high": 0.5, "checked": "2026-12-30"})
+
+    def test_rain_is_matched_to_rivers_in_order(self):
+        place = lambda mm: {"daily": {"time": ["2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01"], "precipitation_sum": [0, mm, None, 2.04], "precipitation_probability_max": [None, 80, 10, 20]}}
+        with self.assertRaises(ValueError):
+            parse_rain([place(1)], ["Test"], "2026-12-30")  # One missing day leaves too few.
+        rain = parse_rain([place(1), place(5)], ["Test", "Itchen"], "2026-12-29")
+        self.assertEqual(rain["Itchen"][1], {"date": "2026-12-30", "mm": 5, "chance": 80})
+        self.assertEqual([day["mm"] for day in rain["Test"]], [0, 1, 2.0])
+        with self.assertRaises(ValueError):
+            parse_rain([place(1)], ["Test", "Itchen"], "2026-12-29")
+
+    def test_failed_rain_forecast_keeps_the_earlier_one(self):
+        with patch("collector.get_json", side_effect=TimeoutError()):
+            self.assertEqual(collect_rain({"made_at": "before"}), {"made_at": "before"})
+            self.assertIsNone(collect_rain(None))
+
+    def test_rain_points_match_the_diary(self):
+        import re
+        text = (Path(__file__).resolve().parents[1] / "conditions.mjs").read_text(encoding="utf-8")
+        block = text.split("RIVER_POINTS = {")[1].split("};")[0]
+        points = {name.strip("'"): (float(lat), float(lon)) for name, lat, lon in re.findall(r"('[^']+'|\w+): \[([\d.]+), (-[\d.]+)\]", block)}
+        self.assertEqual(points, RAIN_POINTS)
 
     def test_failed_refresh_preserves_and_labels_existing_data(self):
         old={"stations":[{"station_id":"1","parameter":"flow","measurement":{"value":1},"history":[{"value":1}]}]}
