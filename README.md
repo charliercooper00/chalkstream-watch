@@ -12,6 +12,7 @@ A mobile-friendly environmental data prototype for exploring river conditions ar
 - A centrally generated JSON snapshot serves all visitors, avoiding separate requests to the upstream APIs for each user. Each observation retains its timestamp, units and source.
 - A responsive browser interface filters seven rivers and plots 24-hour, seven-day or 28-day histories, including separate instantaneous and daily-mean flow series. Chart lines break across gaps; actual coverage is shown.
 - An experimental diary uses Supabase Auth, PostgreSQL row-level security and a per-user IndexedDB outbox. Favourites and diary entries are separate from the shared environmental snapshot. The code includes a database migration and isolation test script.
+- The page has two tabs, Rivers and Diary. `design/make_knit.py` (needs `fonttools` and `brotli`) draws the logo and the knitted heading font in `icons/`.
 
 ## Architecture
 

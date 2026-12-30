@@ -1,44 +1,67 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#143d38">
-  <meta name="description" content="A prototype for exploring monitoring station readings on Wiltshire and Hampshire chalkstreams.">
-  <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/icon-180.png"><link rel="icon" type="image/png" href="icons/icon-192.png"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="diary.css">
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#4b2c20">
+  <meta name="description" content="River levels and flows for Wiltshire and Hampshire chalkstreams, with a private fishing diary.">
+  <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/icon-180.png"><link rel="icon" type="image/png" href="icons/icon-192.png"><link rel="preload" href="icons/knit.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="diary.css">
   <title>Chalkstream Watch</title>
   <script src="freshness.js" defer></script>
   <script src="app.js" defer></script>
-  <script type="module" src="diary.mjs?v=5"></script>
+  <script type="module" src="diary.mjs?v=6"></script>
 </head>
 <body>
-  <header class="hero"><div class="wrap"><p class="eyebrow">Wiltshire and Hampshire rivers · environmental data prototype</p><h1>Chalkstream <em>Watch</em></h1><p>Explore river levels and flows from Environment Agency monitoring stations.</p></div></header>
+  <header class="masthead"><div class="wrap">
+    <div class="brand"><img src="icons/logo.svg" alt="" width="76" height="76"><h1>Chalkstream <span>Watch</span></h1></div>
+    <nav class="tabs" aria-label="Main">
+      <a href="#rivers" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7c3.3-3 6.7-3 10 0s6.7 3 10 0M2 13c3.3-3 6.7-3 10 0s6.7 3 10 0M2 19c3.3-3 6.7-3 10 0s6.7 3 10 0"/></svg>Rivers</a>
+      <a href="#diary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 3v18M12 8h4M12 12h4"/></svg>Diary<span id="diary-count" class="count" hidden></span></a>
+    </nav>
+  </div></header>
+
   <main class="wrap">
-    <div class="notice"><strong>For information, not safety decisions.</strong> Observations can be delayed or unavailable. River levels at a gauge do not describe every part of a river.</div>
-    <section aria-labelledby="river-heading"><div class="section-heading"><div><p class="eyebrow">Explore the catchment</p><h2 id="river-heading">Choose a river</h2></div><p id="updated" class="muted" role="status">Loading snapshot…</p></div>
-      <p id="snapshot-warning" class="snapshot-warning" role="status" hidden></p>
-      <div class="filters" role="group" aria-label="Filter by river" id="filters"></div>
-      <p class="intro">Showing the latest available observation for each selected gauge. Each reading has its own observation time.</p>
-      <fieldset class="window-select"><legend>History window</legend><label><input type="radio" name="history-window" value="1"> 24 hours</label><label><input type="radio" name="history-window" value="7" checked> 7 days</label><label><input type="radio" name="history-window" value="28"> 28 days</label></fieldset>
-      <div id="results" class="grid" aria-live="polite"></div>
+    <section id="view-rivers" aria-labelledby="river-heading">
+      <div class="view-head"><h2 id="river-heading">River levels</h2><p id="updated" class="muted" role="status">Loading readings…</p></div>
+      <p id="snapshot-warning" class="warning" role="status" hidden></p>
+      <div class="filters" role="group" aria-label="Choose a river" id="filters"></div>
+      <fieldset class="segments"><legend>Chart period</legend><label><input type="radio" name="history-window" value="1"><span>24 hours</span></label><label><input type="radio" name="history-window" value="7" checked><span>7 days</span></label><label><input type="radio" name="history-window" value="28"><span>28 days</span></label></fieldset>
+      <div id="results"></div>
+      <p class="safety"><strong>For information, not safety decisions.</strong> Readings can be late or missing, and a gauge does not describe every part of a river.</p>
+      <details class="about"><summary>About these readings</summary><p>Water level is measured relative to a gauge datum, so levels at different stations are not directly comparable. Flow is a volume per second; flow and level can come from different gauges. Daily mean flows are separate from 15-minute instantaneous readings.</p><p>The EA records Hydrology timestamps in GMT year-round. Daily means cover a water day starting at 09:00 GMT.</p><p>Measurements may be delayed, revised or unchecked. A missing reading does not mean the river is dry or safe. This early prototype does not yet include forecasts or water quality.</p><p>This uses Environment Agency flood and river level data from the <a href="https://environment.data.gov.uk/flood-monitoring/doc/reference">real-time data API (Beta)</a> and flow data from the <a href="https://environment.data.gov.uk/hydrology/doc/reference">EA Hydrology API</a>, under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence</a>.</p></details>
     </section>
-    <section class="private-section" aria-labelledby="diary-heading">
-      <p class="eyebrow">Your fishing</p><h2 id="diary-heading">Diary and favourites</h2>
-      <p id="private-status" class="muted" role="status">Checking account setup…</p>
+
+    <section id="view-diary" aria-labelledby="diary-heading" hidden>
+      <div class="view-head"><h2 id="diary-heading">Fishing diary</h2><p id="private-status" class="muted" role="status">Checking account setup…</p></div>
       <div id="account-area" hidden>
-        <form id="sign-in" class="private-form"><label>Email <input name="email" type="email" autocomplete="email" required></label><label>Password <input name="password" type="password" autocomplete="current-password" required></label><button>Sign in</button><p class="muted">Accounts are by invitation. On a new invitation, open the email link while online and set a password below.</p></form>
+        <form id="sign-in" class="panel form"><label class="wide">Email <input name="email" type="email" autocomplete="email" required></label><label class="wide">Password <input name="password" type="password" autocomplete="current-password" required></label><button class="primary wide">Sign in</button><p class="muted wide">Accounts are by invitation. The first sign-in needs a connection.</p></form>
         <div id="signed-in" hidden>
-          <div class="account-row"><span id="account-name"></span><button id="sign-out" type="button">Sign out</button></div>
-          <form id="profile-form" class="private-form"><label>Display name <input name="display_name" maxlength="80" required></label><button>Save name</button></form>
-          <form id="password-form" class="private-form"><label>Set or change password <input name="password" type="password" minlength="8" autocomplete="new-password" required></label><button>Save password</button><p id="password-status" role="status" aria-live="polite"></p></form>
-          <h3>Favourite stations</h3><form id="favourite-form" class="private-form"><label>Station <select name="station" required></select></label><button>Add favourite</button></form><ul id="favourite-list"></ul>
-          <h3 id="trip-heading">Log a fishing trip</h3><p class="muted">You can save a new trip offline on this device after signing in. Pending entries are stored on this device without encryption until synced. Avoid shared devices.</p>
-          <form id="trip-form" class="private-form"><label>Date <input name="fishing_date" type="date" required></label><label>Start time (optional) <input name="start_time" type="time"></label><label>Finish time (optional) <input name="end_time" type="time"></label><label>River <select name="river" required><option>Hampshire Avon</option><option>Nadder</option><option>Wylye</option><option>Bourne</option><option>Ebble</option><option>Test</option><option>Itchen</option></select></label><label>Location <input name="location" maxlength="120"></label><label>Species <input name="species" maxlength="100"></label><label>Number caught <input name="catch_count" type="number" min="0" max="999" value="0" required></label><label>Method or fly <input name="method" maxlength="120"></label><label>Notes <textarea name="notes" maxlength="5000" rows="3"></textarea></label><button id="save-trip">Save trip</button><button id="cancel-edit" type="button" hidden>Cancel</button></form>
-          <p id="queue-status" class="muted" role="status"></p><button id="sync-trips" type="button">Sync pending trips</button><ul id="trip-list"></ul>
-          <h3>Export your diary</h3><p class="muted">Download a copy of your trips. The JSON file also includes your favourites. Trips are not backed up automatically.</p><div class="export-row"><button id="export-csv" type="button">Export for a spreadsheet (CSV)</button> <button id="export-json" type="button">Export everything (JSON)</button></div>
+          <button id="new-trip" class="primary big" type="button">Log a trip</button>
+          <div id="trip-panel" class="panel" hidden>
+            <h3 id="trip-heading">Log a trip</h3>
+            <form id="trip-form" class="form">
+              <label class="wide">Date <input name="fishing_date" type="date" required></label>
+              <label>Start <input name="start_time" type="time"></label><label>Finish <input name="end_time" type="time"></label>
+              <label class="wide">River <select name="river" required><option>Hampshire Avon</option><option>Nadder</option><option>Wylye</option><option>Bourne</option><option>Ebble</option><option>Test</option><option>Itchen</option></select></label>
+              <label class="wide">Where on the river <input name="location" maxlength="120"></label>
+              <label>Species <input name="species" maxlength="100"></label><label>Number caught <input name="catch_count" type="number" inputmode="numeric" min="0" max="999" value="0" required></label>
+              <label class="wide">Method or fly <input name="method" maxlength="120"></label>
+              <label class="wide">Notes <textarea name="notes" maxlength="5000" rows="4"></textarea></label>
+              <button id="save-trip" class="primary">Save trip</button><button id="cancel-edit" type="button">Cancel</button>
+              <p class="muted wide">Without signal, trips are kept on this phone, unencrypted, until they sync.</p>
+            </form>
+          </div>
+          <div id="queue-row" class="warning queue" hidden><p id="queue-status" role="status"></p><button id="sync-trips" type="button">Sync now</button></div>
+          <h3>Your trips</h3>
+          <p id="no-trips" class="muted" hidden>No trips to show yet.</p>
+          <ul id="trip-list" class="trips"></ul>
+          <details class="panel"><summary>Favourite gauges</summary><ul id="favourite-list" class="plain-list"></ul><form id="favourite-form" class="form"><label class="wide">Gauge <select name="station" required></select></label><button>Add favourite</button></form></details>
+          <details class="panel"><summary>Export your diary</summary><p class="muted">Trips are not backed up automatically, so keep a copy now and then. The full copy also includes your favourites.</p><div class="button-row"><button id="export-csv" type="button">Spreadsheet (CSV)</button><button id="export-json" type="button">Full copy (JSON)</button></div></details>
+          <details class="panel"><summary>Account</summary><p>Signed in as <span id="account-name"></span></p>
+            <form id="profile-form" class="form"><label class="wide">Display name <input name="display_name" maxlength="80" required></label><button>Save name</button></form>
+            <form id="password-form" class="form"><label class="wide">New password <input name="password" type="password" minlength="8" autocomplete="new-password" required></label><button>Save password</button><p id="password-status" class="wide" role="status"></p></form>
+            <button id="sign-out" type="button">Sign out</button></details>
         </div>
       </div>
     </section>
-    <section class="about"><h2>About these readings</h2><p>Water level is measured relative to a gauge datum, so levels at different stations are not directly comparable. Flow is a volume per second; flow and level can come from different gauges. Daily mean flows are separate from 15-minute instantaneous readings.</p><p>The EA records Hydrology timestamps in GMT year-round. Daily means cover a water day starting at 09:00 GMT.</p><p>Measurements may be delayed, revised or unchecked. A missing reading does not mean the river is dry or safe. This early prototype does not yet include forecasts or water quality.</p></section>
   </main>
-  <footer><div class="wrap"><p>This uses Environment Agency flood and river level data from the <a href="https://environment.data.gov.uk/flood-monitoring/doc/reference">real-time data API (Beta)</a> and flow data from the <a href="https://environment.data.gov.uk/hydrology/doc/reference">EA Hydrology API</a>, under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence</a>.</p><p>Chalkstream Watch · exploratory prototype</p></div></footer>
 </body></html>
