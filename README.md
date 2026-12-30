@@ -4,7 +4,7 @@
 
 A mobile-friendly environmental data prototype for exploring river conditions around Salisbury and west Hampshire, with an experimental private fishing diary. It brings Environment Agency observations together for the Hampshire Avon, Nadder, Wylye, Bourne, Ebble, Test and Itchen and provides a foundation for a more fishing-focused product.
 
-**Status: prototype, not a safety service.** The public conditions page is live on GitHub Pages and refreshed hourly by a scheduled workflow. The diary has been tested against a private Supabase project but is not ready for real personal records or public use. The published site keeps the diary switched off.
+**Status: prototype, not a safety service.** The public conditions page is live on GitHub Pages and refreshed hourly by a scheduled workflow. The diary has been tested against a private Supabase project but is not ready for real personal records or public use. The diary on the published site is for invited test accounts only.
 
 ## What it demonstrates
 
@@ -53,9 +53,9 @@ node --test tests/diary-core.test.mjs tests/freshness.test.mjs
 node --check app.js && node --check freshness.js && node --check diary.mjs && node --check service-worker.js
 ```
 
-The latest local run passed **15 Python collector tests**, **4 configuration tests**, **11 JavaScript diary tests**, **5 freshness tests** and **16 database rule tests** on a local PostgreSQL. The migration was applied to a Supabase test project; selected database checks denied another user's reads, inserts and deletes. A test account signed in, favourites were added and removed, and a Safari test simulated an application-level connection failure: queued test trips survived a reload and each appeared once in the database after reconnecting. Test records were removed afterwards. A GitHub Actions workflow runs the Python, JavaScript and database rule checks on pushes and pull requests.
+The latest local run passed **15 Python collector tests**, **4 configuration tests**, **14 JavaScript diary tests**, **5 freshness tests** and **20 database rule tests** on a local PostgreSQL. The migration was applied to a Supabase test project; selected database checks denied another user's reads, inserts and deletes. A test account signed in, favourites were added and removed, and a Safari test simulated an application-level connection failure: queued test trips survived a reload and each appeared once in the database after reconnecting. Test records were removed afterwards. A GitHub Actions workflow runs the Python, JavaScript and database rule checks on pushes and pull requests.
 
-These results do **not** establish production security or complete offline support. A real network-loss test of the diary on a phone, cross-device testing, and an invitation-email test are outstanding. The two-account API check passed against the test project on 30 December 2026. Browser storage for unsent trips is unencrypted and relies on device security. Initial sign-in requires connectivity, favourites currently require connectivity, and synced trips are not cached for offline viewing. Trips can be deleted and exported as CSV or JSON. Editing, account deletion and email backups remain planned.
+These results do **not** establish production security or complete offline support. A real network-loss test of the diary on a phone, cross-device testing, and an invitation-email test are outstanding. The two-account API check passed against the test project on 30 December 2026. Browser storage for unsent trips is unencrypted and relies on device security. Initial sign-in requires connectivity, favourites currently require connectivity, and synced trips are not cached for offline viewing. Trips can be edited, deleted and exported as CSV or JSON. Account deletion and email backups remain planned.
 
 To check that two real accounts are kept apart, create two throwaway accounts in a test project, fill in `config.js`, and run `python3 supabase/tests/two_accounts.py`. It asks for both logins, tries to read and change the other account's records through the API, and removes its own test records afterwards.
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readAll, sessionState, syncPending, tripFromForm, tripsToCsv } from '../diary-core.mjs';
+import { editableFields, readAll, sendTrip, sessionState, syncPending, tripFromForm, tripsToCsv } from '../diary-core.mjs';
 
 function memoryStore(items) {
   return {items: [...items], async forUser(id) { return this.items.filter(x => x.user_id === id); }, async remove(id) { this.items = this.items.filter(x => x.id !== id); }};
@@ -61,4 +61,20 @@ test('export reads every page of a long diary', async () => {
   const rows = Array.from({length: 2500}, (_, i) => i);
   assert.equal((await readAll(async (from, to) => rows.slice(from, to + 1))).length, 2500);
   assert.equal((await readAll(async (from, to) => rows.slice(0, 1000).slice(from, to + 1))).length, 1000);
+});
+
+test('an edited waiting trip is updated as well as inserted', async () => {
+  const calls = [], insert = async t => calls.push(['insert', t]), update = async (id, f) => calls.push(['update', id, f]);
+  await sendTrip({id: 'a', user_id: 'A', notes: 'new', edited: true}, insert, update);
+  assert.deepEqual(calls[0], ['insert', {id: 'a', user_id: 'A', notes: 'new'}]);
+  assert.equal(calls[1][0], 'update'); assert.equal(calls[1][2].notes, 'new');
+  calls.length = 0; await sendTrip({id: 'b', user_id: 'A'}, insert, update);
+  assert.deepEqual(calls.map(c => c[0]), ['insert']);
+});
+test('an edit never includes the trip id or owner', () => {
+  const fields = editableFields({id: 'a', user_id: 'A', created_at: 'x', notes: 'n'});
+  assert.ok(!('id' in fields) && !('user_id' in fields) && !('created_at' in fields));
+});
+test('CSV times are shown to the minute', () => {
+  assert.match(tripsToCsv([{fishing_date: '2026-06-01', start_time: '09:30:00', end_time: null, river: 'Test'}]), /2026-06-01,09:30,,Test/);
 });

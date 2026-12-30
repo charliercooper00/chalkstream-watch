@@ -1,11 +1,12 @@
 import { config } from './config.js';
-import { openQueue, readAll, sessionState, syncPending, tripFromForm, tripsToCsv } from './diary-core.mjs';
+import { editableFields, openQueue, readAll, sendTrip, sessionState, syncPending, tripFromForm, tripsToCsv } from './diary-core.mjs';
 
 const $ = id => document.getElementById(id);
 const status = text => { $('private-status').textContent = text; };
 const formData = form => Object.fromEntries(new FormData(form).entries());
 let client, queue, user = null, live = false, syncing = false, connecting = null, stationNames = new Map();
 let tripRefresh = 0;
+let editing = null; // The trip being corrected in the form, or null when adding a new one.
 // Who was last signed in here, so trips can be logged while an expired login cannot be renewed.
 const OWNER_KEY = 'chalkstream-diary-owner';
 const AUTH_KEY = 'chalkstream-auth';
@@ -14,9 +15,9 @@ function remember(owner) { try { owner ? localStorage.setItem(OWNER_KEY, JSON.st
 
 function check(result) { if (result.error) throw result.error; return result.data; }
 function report(error) { status('Could not complete that action. ' + (error.message || 'Please try again.')); }
-function row(text, buttonText, action) {
+function row(text, ...actions) {
   const li = document.createElement('li'); li.textContent = text;
-  if (action) { const button = document.createElement('button'); button.type = 'button'; button.textContent = buttonText; button.addEventListener('click', () => action().catch(report)); li.append(button); }
+  for (const [buttonText, action] of actions) { const button = document.createElement('button'); button.type = 'button'; button.textContent = buttonText; button.addEventListener('click', () => action().catch(report)); li.append(button); }
   return li;
 }
 async function refreshQueue() {
@@ -34,15 +35,39 @@ async function refreshTrips() {
   const clock = value => value ? value.slice(0, 5) : '?';
   const times = trip => trip.start_time || trip.end_time ? ` · ${clock(trip.start_time)}–${clock(trip.end_time)}` : '';
   const describe = trip => `${trip.fishing_date}${times(trip)} · ${trip.river} · ${trip.location || 'Location not specified'} · ${trip.catch_count} caught${trip.species ? ' · ' + trip.species : ''}${trip.method ? ' · ' + trip.method : ''}${trip.notes ? ' · ' + trip.notes : ''}`;
-  const waiting = () => pending.map(trip => row(describe(trip) + ' (waiting to sync)', 'Delete', () => deleteTrip(trip, true)));
+  const waiting = () => pending.map(trip => row(describe(trip) + ' (waiting to sync)', ['Edit', async () => startEdit(trip, true)], ['Delete', () => deleteTrip(trip, true)]));
   const list = $('trip-list'); list.replaceChildren(...waiting());
   if (!live) return;
   const data = await readTrips();
   if (!user || user.id !== owner || refresh !== tripRefresh) return;
-  list.replaceChildren(...waiting(), ...data.filter(trip => !pending.some(p => p.id === trip.id)).map(trip => row(describe(trip), 'Delete', () => deleteTrip(trip, false))));
+  list.replaceChildren(...waiting(), ...data.filter(trip => !pending.some(p => p.id === trip.id)).map(trip => row(describe(trip), ['Edit', async () => startEdit(trip, false)], ['Delete', () => deleteTrip(trip, false)])));
 }
 function readTrips() {
   return readAll(async (from, to) => check(await client.from('fishing_trips').select('id,fishing_date,start_time,end_time,river,location,species,catch_count,method,notes').order('fishing_date', {ascending:false}).order('id').range(from, to)));
+}
+function startEdit(trip, waiting) {
+  if (!waiting && !live) throw new Error('Editing a synced trip needs a connection.');
+  editing = {id: trip.id, waiting};
+  const form = $('trip-form');
+  for (const [name, value] of Object.entries(editableFields(trip))) form.elements[name].value = name.endsWith('_time') ? (value || '').slice(0, 5) : value ?? '';
+  showEditing(); form.scrollIntoView({block: 'start'}); form.elements.fishing_date.focus({preventScroll: true});
+}
+function stopEdit() { editing = null; $('trip-form').reset(); showEditing(); }
+function showEditing() {
+  $('trip-heading').textContent = editing ? 'Edit a fishing trip' : 'Log a fishing trip';
+  $('save-trip').textContent = editing ? 'Save changes' : 'Save trip';
+  $('cancel-edit').hidden = !editing;
+}
+async function updateTrip(id, fields) {
+  const changed = check(await client.from('fishing_trips').update(fields).eq('id', id).select('id'));
+  if (!changed.length) throw new Error('That trip no longer exists in your diary.');
+}
+async function saveEdit(trip) {
+  if (syncing) throw new Error('Trips are syncing. Try again in a moment.');
+  const stillWaiting = (await queue.forUser(user.id)).some(item => item.id === trip.id);
+  if (stillWaiting) await queue.replace({...trip, edited: true});
+  else if (live) await updateTrip(trip.id, editableFields(trip));
+  else throw new Error('Editing a synced trip needs a connection. Your changes are still in the form.');
 }
 async function deleteTrip(trip, waiting) {
   if (syncing) throw new Error('Trips are syncing. Try again in a moment.');
@@ -51,6 +76,7 @@ async function deleteTrip(trip, waiting) {
   if (waiting) await queue.remove(trip.id);
   // A trip may have reached the diary even if it still looked unsent here, so remove both when possible.
   if (live) check(await client.from('fishing_trips').delete().eq('id', trip.id));
+  if (editing?.id === trip.id) stopEdit();
   status('Trip deleted.');
   await refreshTrips();
 }
@@ -63,7 +89,7 @@ async function exportDiary(format) {
   if (format === 'json') {
     const favourites = check(await client.from('favourites').select('station_key,created_at').order('created_at'));
     const profile = check(await client.from('profiles').select('display_name').maybeSingle());
-    content = JSON.stringify({exported_at: new Date().toISOString(), display_name: profile?.display_name || '', trips: trips.map(({user_id, ...trip}) => trip), favourites}, null, 2);
+    content = JSON.stringify({exported_at: new Date().toISOString(), display_name: profile?.display_name || '', trips: trips.map(({user_id, edited, ...trip}) => trip), favourites}, null, 2);
     type = 'application/json';
   }
   if (!user || user.id !== owner) throw new Error('Account changed; export stopped.');
@@ -80,11 +106,11 @@ async function sync() {
   if (!user || syncing || !live) return;
   syncing = true; const owner = user.id;
   try {
-    await syncPending(queue, owner, async trip => {
+    const sent = await syncPending(queue, owner, async trip => {
       if (!user || user.id !== owner) throw new Error('Account changed; sync stopped.');
-      check(await client.from('fishing_trips').upsert(trip, {onConflict:'id', ignoreDuplicates:true}));
+      await sendTrip(trip, async record => check(await client.from('fishing_trips').upsert(record, {onConflict:'id', ignoreDuplicates:true})), updateTrip);
     });
-    if (user && user.id === owner) await refreshTrips();
+    if (user && user.id === owner) { if (sent) status(`${sent} trip(s) synced to your diary.`); await refreshTrips(); }
   } finally { syncing = false; }
 }
 async function refreshFavourites() {
@@ -93,13 +119,14 @@ async function refreshFavourites() {
   const data = check(await client.from('favourites').select('station_key').order('created_at'));
   if (!user || user.id !== owner) return;
   const list = $('favourite-list'); list.replaceChildren();
-  for (const fav of data) list.append(row(stationNames.get(fav.station_key) || fav.station_key, 'Remove', async () => {
+  for (const fav of data) list.append(row(stationNames.get(fav.station_key) || fav.station_key, ['Remove', async () => {
     check(await client.from('favourites').delete().eq('user_id', user.id).eq('station_key', fav.station_key)); await refreshFavourites();
-  }));
+  }]));
 }
 async function showSession(next) {
   user = next.user; live = next.live;
   if (live) remember(user);
+  if (!user && editing) stopEdit();
   $('sign-in').hidden = !!user; $('signed-in').hidden = !user;
   $('trip-list').replaceChildren(); $('favourite-list').replaceChildren();
   if (!user) { status('Sign in with your invitation.'); return; }
@@ -156,11 +183,14 @@ async function start() {
   $('favourite-form').addEventListener('submit', async event => { event.preventDefault(); try { check(await client.from('favourites').upsert({user_id:user.id, station_key:formData(event.currentTarget).station}, {onConflict:'user_id,station_key', ignoreDuplicates:true})); await refreshFavourites(); } catch(e) { report(e); } });
   $('trip-form').addEventListener('submit', async event => { event.preventDefault(); try {
     if (!user) throw new Error('Sign in first.');
-    const form=event.currentTarget; const f=formData(form); const trip = tripFromForm(f, crypto.randomUUID(), user.id);
-    await queue.add(trip); form.reset(); await refreshQueue();
+    const form=event.currentTarget; const f=formData(form); const trip = tripFromForm(f, editing?.id || crypto.randomUUID(), user.id);
+    if (editing) { await saveEdit(trip); stopEdit(); status('Changes saved.'); }
+    else { await queue.add(trip); form.reset(); }
+    await refreshQueue();
     try { await refreshTrips(); } catch { status('Trip saved on this device; online diary is unavailable.'); }
     if (live) sync().catch(() => status('Trip saved on this device; sync will retry when available.'));
   } catch(e) { report(e); } });
+  $('cancel-edit').addEventListener('click', stopEdit);
   $('sync-trips').addEventListener('click', () => (live ? sync() : connect()).catch(report));
   for (const format of ['csv', 'json']) $(`export-${format}`).addEventListener('click', () => exportDiary(format).catch(report));
   window.addEventListener('online', () => connect().catch(report));

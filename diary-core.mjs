@@ -34,6 +34,7 @@ export function openQueue() {
       }
       resolve({
         add: trip => transact("readwrite", s => s.add(trip)),
+        replace: trip => transact("readwrite", s => s.put(trip)),
         forUser: id => transact("readonly", s => s.index("user_id").getAll(id)),
         remove: id => transact("readwrite", s => s.delete(id)),
       });
@@ -60,11 +61,24 @@ export function tripFromForm(fields, id, userId) {
   };
 }
 
+// The parts of a trip that can be corrected later. Its id and owner never change.
+export function editableFields({fishing_date, start_time, end_time, river, location, species, catch_count, method, notes}) {
+  return {fishing_date, start_time, end_time, river, location, species, catch_count, method, notes};
+}
+
+// Send a waiting trip. An earlier attempt may have been saved without this device hearing back, and
+// inserting again then changes nothing, so a trip edited while it waited also needs an update.
+export async function sendTrip(trip, insert, update) {
+  const {edited, ...record} = trip;
+  await insert(record);
+  if (edited) await update(record.id, editableFields(record));
+}
+
 const COLUMNS = ['fishing_date', 'start_time', 'end_time', 'river', 'location', 'species', 'catch_count', 'method', 'notes', 'synced'];
 export function tripsToCsv(trips) {
   const cell = value => { const text = value == null ? '' : String(value); return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text; };
   // The leading mark makes Excel read accented characters correctly.
-  return '\uFEFF' + [COLUMNS, ...trips.map(trip => COLUMNS.map(name => trip[name]))].map(row => row.map(cell).join(',')).join('\r\n') + '\r\n';
+  return '\uFEFF' + [COLUMNS, ...trips.map(trip => COLUMNS.map(name => name.endsWith('_time') ? trip[name]?.slice(0, 5) : trip[name]))].map(row => row.map(cell).join(',')).join('\r\n') + '\r\n';
 }
 
 // The API returns at most 1,000 rows per request, so read until a short page arrives.
