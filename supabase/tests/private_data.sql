@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(20);
+select plan(23);
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values ('00000000-0000-0000-0000-000000000001', 'authenticated', 'authenticated', 'a@example.test', '', now(), now()),
        ('00000000-0000-0000-0000-000000000002', 'authenticated', 'authenticated', 'b@example.test', '', now(), now());
@@ -27,6 +27,9 @@ select is((select count(*) from public.fishing_trips), 2::bigint, 'A reads only 
 select isnt_empty($$update public.fishing_trips set notes = 'corrected', end_time = '21:30' where id = '10000000-0000-0000-0000-000000000003' returning id$$, 'A can correct their own trip');
 select throws_ok($$update public.fishing_trips set user_id = '00000000-0000-0000-0000-000000000002' where id = '10000000-0000-0000-0000-000000000003'$$, '42501', null, 'A cannot hand a trip to B');
 select throws_ok($$update public.fishing_trips set river = 'Thames' where id = '10000000-0000-0000-0000-000000000003'$$, '23514', null, 'edits cannot use an unlisted river');
+select isnt_empty($$update public.fishing_trips set conditions = '{"weather":{"temperature_c":14}}' where id = '10000000-0000-0000-0000-000000000003' returning id$$, 'A can store conditions with their own trip');
+select throws_ok($$update public.fishing_trips set conditions = '[]' where id = '10000000-0000-0000-0000-000000000003'$$, '23514', null, 'conditions must be an object');
+select throws_ok($$update public.fishing_trips set conditions = jsonb_build_object('x', repeat('y', 5000)) where id = '10000000-0000-0000-0000-000000000003'$$, '23514', null, 'conditions stay small');
 select isnt_empty($$delete from public.fishing_trips where id = '10000000-0000-0000-0000-000000000003' returning id$$, 'A can delete their own trip');
 select is_empty($$delete from public.fishing_trips where id = '10000000-0000-0000-0000-000000000002' returning id$$, 'A cannot delete B trip by its id');
 reset role;

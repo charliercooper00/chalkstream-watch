@@ -1,11 +1,15 @@
 import { config } from './config.js';
-import { editableFields, openQueue, readAll, sendTrip, sessionState, syncPending, tripFromForm, tripsToCsv } from './diary-core.mjs';
+import { missingConditions, riverText, weatherText, weatherUrl } from './conditions.mjs';
+import { renderLookback } from './lookback.mjs';
+import { editableFields, openQueue, readAll, sameOuting, sendTrip, sessionState, syncPending, tripFromForm, tripsToCsv } from './diary-core.mjs';
 
 const $ = id => document.getElementById(id);
 const status = text => { $('private-status').textContent = text; };
 const formData = form => Object.fromEntries(new FormData(form).entries());
 let client, queue, user = null, live = false, syncing = false, connecting = null, stationNames = new Map();
-let tripRefresh = 0;
+let shown = []; // Every trip on screen, waiting ones first, as [trip, waiting].
+let tripRefresh = 0, snapshot = null, filling = false;
+const weatherTried = new Set(); // One request per trip each time the app is opened.
 let editing = null; // The trip being corrected in the form, or null when adding a new one.
 // Who was last signed in here, so trips can be logged while an expired login cannot be renewed.
 const OWNER_KEY = 'chalkstream-diary-owner';
@@ -33,13 +37,19 @@ async function refreshTrips() {
   const owner = user.id, refresh = ++tripRefresh;
   const pending = await refreshQueue();
   if (!user || user.id !== owner || refresh !== tripRefresh) return;
-  const list = $('trip-list'), waiting = () => pending.map(trip => tripCard(trip, true));
-  const show = cards => { list.replaceChildren(...cards); $('no-trips').hidden = cards.length > 0; };
-  show(waiting());
+  const list = $('trip-list'), waiting = pending.map(trip => [trip, true]);
+  const show = items => { shown = items; list.replaceChildren(...items.map(item => tripCard(...item))); $('no-trips').hidden = items.length > 0; showLookback(); };
+  show(waiting);
   if (!live) return;
   const data = await readTrips();
   if (!user || user.id !== owner || refresh !== tripRefresh) return;
-  show([...waiting(), ...data.filter(trip => !pending.some(p => p.id === trip.id)).map(trip => tripCard(trip, false))]);
+  show([...waiting, ...data.filter(trip => !pending.some(p => p.id === trip.id)).map(trip => [trip, false])]);
+  fillConditions(data).catch(() => { /* Weather and levels are extras; the next visit tries again. */ });
+}
+function showLookback() {
+  const chosen = document.querySelector('[name=diary-view]:checked').value === 'lookback';
+  $('lookback').hidden = !chosen; $('trips-view').hidden = chosen;
+  if (chosen) renderLookback($('lookback'), shown.map(([trip]) => trip), trip => tripCard(trip, shown.find(([item]) => item === trip)[1]));
 }
 function tripCard(trip, waiting) {
   const make = (tag, text, className) => { const node = document.createElement(tag); node.textContent = text; if (className) node.className = className; return node; };
@@ -50,6 +60,13 @@ function tripCard(trip, waiting) {
   const details = [trip.location, trip.species, trip.method].filter(Boolean).join(' · ');
   if (details) card.append(make('p', details));
   if (trip.notes) card.append(make('p', trip.notes, 'notes'));
+  const weather = weatherText(trip.conditions?.weather), river = trip.conditions?.river || [];
+  if (weather || river.length) {
+    const box = make('div', '', 'conditions');
+    if (weather) box.append(make('p', weather));
+    for (const reading of river) box.append(make('p', riverText(reading)));
+    card.append(box);
+  }
   if (waiting) card.append(make('p', 'Waiting to sync', 'badge'));
   const actions = make('div', '', 'trip-actions');
   for (const [text, action] of [['Edit', async () => startEdit(trip, waiting)], ['Delete', () => deleteTrip(trip, waiting)]]) {
@@ -58,11 +75,35 @@ function tripCard(trip, waiting) {
   card.append(actions); return card;
 }
 function readTrips() {
-  return readAll(async (from, to) => check(await client.from('fishing_trips').select('id,fishing_date,start_time,end_time,river,location,species,catch_count,method,notes').order('fishing_date', {ascending:false}).order('id').range(from, to)));
+  return readAll(async (from, to) => check(await client.from('fishing_trips').select('*').order('fishing_date', {ascending:false}).order('id').range(from, to)));
+}
+// Add the weather and river levels to finished trips that lack them, including older ones.
+async function fillConditions(trips) {
+  if (filling || !live) return;
+  filling = true; const owner = user.id; let filled = 0;
+  try {
+    for (const trip of trips) {
+      if (!('conditions' in trip)) return; // The database has not been given the new column yet.
+      const next = await missingConditions(trip, snapshot, Date.now(), async () => {
+        const key = [trip.id, trip.river, trip.fishing_date, trip.start_time, trip.end_time].join();
+        if (weatherTried.has(key)) throw new Error('Already tried');
+        weatherTried.add(key);
+        const response = await fetch(weatherUrl(trip, Date.now()), {signal: AbortSignal.timeout(20000), referrerPolicy: 'no-referrer'});
+        if (!response.ok) throw new Error('Weather unavailable');
+        return response.json();
+      });
+      if (!user || user.id !== owner || !live) return;
+      if (!next) continue;
+      // Matching the time and place too means a trip edited meanwhile keeps its own conditions.
+      let update = client.from('fishing_trips').update({conditions: next}).eq('id', trip.id).eq('river', trip.river).eq('fishing_date', trip.fishing_date);
+      for (const name of ['start_time', 'end_time']) update = trip[name] ? update.eq(name, trip[name]) : update.is(name, null);
+      filled += check(await update.select('id')).length;
+    }
+  } finally { filling = false; if (filled && user?.id === owner) await refreshTrips(); }
 }
 function startEdit(trip, waiting) {
   if (!waiting && !live) throw new Error('Editing a synced trip needs a connection.');
-  editing = {id: trip.id, waiting};
+  editing = {id: trip.id, waiting, before: trip};
   const form = $('trip-form');
   for (const [name, value] of Object.entries(editableFields(trip))) form.elements[name].value = name.endsWith('_time') ? (value || '').slice(0, 5) : value ?? '';
   openForm();
@@ -89,7 +130,7 @@ async function saveEdit(trip) {
   if (syncing) throw new Error('Trips are syncing. Try again in a moment.');
   const stillWaiting = (await queue.forUser(user.id)).some(item => item.id === trip.id);
   if (stillWaiting) await queue.replace({...trip, edited: true});
-  else if (live) await updateTrip(trip.id, editableFields(trip));
+  else if (live) await updateTrip(trip.id, {...editableFields(trip), ...(editing.before.conditions && !sameOuting(editing.before, trip) ? {conditions: null} : {})});
   else throw new Error('Editing a synced trip needs a connection. Your changes are still in the form.');
 }
 async function deleteTrip(trip, waiting) {
@@ -112,7 +153,7 @@ async function exportDiary(format) {
   if (format === 'json') {
     const favourites = check(await client.from('favourites').select('station_key,created_at').order('created_at'));
     const profile = check(await client.from('profiles').select('display_name').maybeSingle());
-    content = JSON.stringify({exported_at: new Date().toISOString(), display_name: profile?.display_name || '', trips: trips.map(({user_id, edited, ...trip}) => trip), favourites}, null, 2);
+    content = JSON.stringify({exported_at: new Date().toISOString(), display_name: profile?.display_name || '', trips: trips.map(({user_id, created_at, edited, ...trip}) => trip), favourites}, null, 2);
     type = 'application/json';
   }
   if (!user || user.id !== owner) throw new Error('Account changed; export stopped.');
@@ -151,7 +192,7 @@ async function showSession(next) {
   if (live) remember(user);
   if (!user) { closeForm(); $('diary-count').hidden = true; }
   $('sign-in').hidden = !!user; $('signed-in').hidden = !user;
-  $('trip-list').replaceChildren(); $('favourite-list').replaceChildren();
+  shown = []; $('trip-list').replaceChildren(); $('lookback').replaceChildren(); $('favourite-list').replaceChildren();
   if (!user) { status('Sign in with your invitation.'); return; }
   $('account-name').textContent = user.email || 'Signed in';
   status(live ? 'Private to your account.' : 'No connection. New trips are saved on this device and will sync when you are back online.');
@@ -177,7 +218,7 @@ async function start() {
   queue = await openQueue();
   $('account-area').hidden = false;
   try {
-    const snapshot = await (await fetch('data/snapshot.json')).json();
+    snapshot = await (await fetch('data/snapshot.json')).json();
     const select = $('favourite-form').elements.station;
     for (const station of snapshot.stations) {
       const key = `${station.source || 'EA flood-monitoring'}:${station.station_id}`;
@@ -213,6 +254,7 @@ async function start() {
     try { await refreshTrips(); } catch { status('Trip saved on this device; online diary is unavailable.'); }
     if (live) sync().catch(() => status('Trip saved on this device; sync will retry when available.'));
   } catch(e) { report(e); } });
+  for (const choice of document.querySelectorAll('[name=diary-view]')) choice.addEventListener('change', showLookback);
   $('new-trip').addEventListener('click', newTrip);
   $('cancel-edit').addEventListener('click', closeForm);
   $('sync-trips').addEventListener('click', () => (live ? sync() : connect()).catch(report));

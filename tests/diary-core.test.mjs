@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { editableFields, readAll, sendTrip, sessionState, syncPending, tripFromForm, tripsToCsv } from '../diary-core.mjs';
+import { editableFields, readAll, sameOuting, sendTrip, sessionState, syncPending, tripFromForm, tripsToCsv } from '../diary-core.mjs';
 
 function memoryStore(items) {
   return {items: [...items], async forUser(id) { return this.items.filter(x => x.user_id === id); }, async remove(id) { this.items = this.items.filter(x => x.id !== id); }};
@@ -55,7 +55,7 @@ test('blank trip times are stored as missing, not midnight', () => {
 test('CSV export keeps commas, quotes and line breaks inside one cell', () => {
   const csv = tripsToCsv([{fishing_date: '2026-06-01', river: 'Test', catch_count: 0, notes: 'Said "hello",\nthen left', synced: true}]);
   assert.ok(csv.startsWith('\uFEFFfishing_date,'));
-  assert.ok(csv.endsWith('2026-06-01,,,Test,,,0,,"Said ""hello"",\nthen left",true\r\n'));
+  assert.ok(csv.endsWith('2026-06-01,,,Test,,,0,,"Said ""hello"",\nthen left",true,,,,,,,,,\r\n'));
 });
 test('export reads every page of a long diary', async () => {
   const rows = Array.from({length: 2500}, (_, i) => i);
@@ -77,4 +77,14 @@ test('an edit never includes the trip id or owner', () => {
 });
 test('CSV times are shown to the minute', () => {
   assert.match(tripsToCsv([{fishing_date: '2026-06-01', start_time: '09:30:00', end_time: null, river: 'Test'}]), /2026-06-01,09:30,,Test/);
+});
+test('only a new river, date or time makes a trip need its conditions again', () => {
+  const trip = {river: 'Test', fishing_date: '2026-06-01', start_time: '09:30:00', end_time: null};
+  assert.ok(sameOuting(trip, {...trip, start_time: '09:30', notes: 'changed'}));
+  assert.ok(!sameOuting(trip, {...trip, river: 'Itchen'})); assert.ok(!sameOuting(trip, {...trip, end_time: '12:00'}));
+});
+test('CSV export includes the weather and river levels', () => {
+  const conditions = {weather: {temperature_c: 9.5, wind_mph: 8, rain_mm: 0}, river: [{station: 'Wherwell', kind: 'level', value: 0.25, unit: 'm', change: 0.05}]};
+  const csv = tripsToCsv([{fishing_date: '2026-06-01', river: 'Test', conditions, synced: true}]);
+  assert.ok(csv.includes('temperature_c,wind_mph')); assert.ok(csv.endsWith(',9.5,8,,,,,0,,"Wherwell level 0.25 m, rising"\r\n'));
 });

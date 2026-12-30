@@ -8,7 +8,7 @@
   <title>Chalkstream Watch</title>
   <script src="freshness.js" defer></script>
   <script src="app.js" defer></script>
-  <script type="module" src="diary.mjs?v=6"></script>
+  <script type="module" src="diary.mjs?v=7"></script>
 </head>
 <body>
   <header class="masthead"><div class="wrap">
@@ -51,9 +51,13 @@
             </form>
           </div>
           <div id="queue-row" class="warning queue" hidden><p id="queue-status" role="status"></p><button id="sync-trips" type="button">Sync now</button></div>
-          <h3>Your trips</h3>
+          <fieldset class="segments two"><legend class="sr">Show</legend><label><input type="radio" name="diary-view" value="trips" checked><span>Your trips</span></label><label><input type="radio" name="diary-view" value="lookback"><span>Look back</span></label></fieldset>
+          <div id="lookback" hidden></div>
+          <div id="trips-view">
           <p id="no-trips" class="muted" hidden>No trips to show yet.</p>
           <ul id="trip-list" class="trips"></ul>
+          <p class="muted credit">Weather and river levels are added once a trip is over and there is signal. Weather is an estimate for the river, not a measurement, by <a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).</p>
+          </div>
           <details class="panel"><summary>Favourite gauges</summary><ul id="favourite-list" class="plain-list"></ul><form id="favourite-form" class="form"><label class="wide">Gauge <select name="station" required></select></label><button>Add favourite</button></form></details>
           <details class="panel"><summary>Export your diary</summary><p class="muted">Trips are not backed up automatically, so keep a copy now and then. The full copy also includes your favourites.</p><div class="button-row"><button id="export-csv" type="button">Spreadsheet (CSV)</button><button id="export-json" type="button">Full copy (JSON)</button></div></details>
           <details class="panel"><summary>Account</summary><p>Signed in as <span id="account-name"></span></p>

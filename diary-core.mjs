@@ -1,3 +1,5 @@
+import { riverText } from './conditions.mjs';
+
 // Pending trips remain local until the authenticated owner's insert is confirmed.
 export async function syncPending(store, userId, insert) {
   const pending = await store.forUser(userId);
@@ -66,6 +68,12 @@ export function editableFields({fishing_date, start_time, end_time, river, locat
   return {fishing_date, start_time, end_time, river, location, species, catch_count, method, notes};
 }
 
+// Conditions belong to a river and a time, so a trip moved to another needs them again.
+export function sameOuting(a, b) {
+  const time = value => value ? value.slice(0, 5) : null;
+  return a.river === b.river && a.fishing_date === b.fishing_date && time(a.start_time) === time(b.start_time) && time(a.end_time) === time(b.end_time);
+}
+
 // Send a waiting trip. An earlier attempt may have been saved without this device hearing back, and
 // inserting again then changes nothing, so a trip edited while it waited also needs an update.
 export async function sendTrip(trip, insert, update) {
@@ -74,11 +82,13 @@ export async function sendTrip(trip, insert, update) {
   if (edited) await update(record.id, editableFields(record));
 }
 
+const WEATHER_COLUMNS = ['temperature_c', 'wind_mph', 'gust_mph', 'wind_degrees', 'cloud_percent', 'pressure_hpa', 'rain_mm', 'rain_before_mm'];
 const COLUMNS = ['fishing_date', 'start_time', 'end_time', 'river', 'location', 'species', 'catch_count', 'method', 'notes', 'synced'];
 export function tripsToCsv(trips) {
   const cell = value => { const text = value == null ? '' : String(value); return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text; };
   // The leading mark makes Excel read accented characters correctly.
-  return '\uFEFF' + [COLUMNS, ...trips.map(trip => COLUMNS.map(name => name.endsWith('_time') ? trip[name]?.slice(0, 5) : trip[name]))].map(row => row.map(cell).join(',')).join('\r\n') + '\r\n';
+  const river = trip => trip.conditions?.river?.map(riverText).join('; ');
+  return '\uFEFF' + [[...COLUMNS, ...WEATHER_COLUMNS, 'river_conditions'], ...trips.map(trip => [...COLUMNS.map(name => name.endsWith('_time') ? trip[name]?.slice(0, 5) : trip[name]), ...WEATHER_COLUMNS.map(name => trip.conditions?.weather?.[name]), river(trip)])].map(row => row.map(cell).join(',')).join('\r\n') + '\r\n';
 }
 
 // The API returns at most 1,000 rows per request, so read until a short page arrives.

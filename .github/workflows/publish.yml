@@ -50,7 +50,7 @@ jobs:
           SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
         run: |
           mkdir -p _site/data
-          cp index.html styles.css diary.css freshness.js app.js diary.mjs diary-core.mjs service-worker.js manifest.webmanifest _site/
+          cp index.html styles.css diary.css freshness.js app.js diary.mjs diary-core.mjs conditions.mjs lookback.mjs service-worker.js manifest.webmanifest _site/
           cp -r icons vendor _site/
           python3 write_config.py _site/config.js
           cp data/snapshot.json _site/data/

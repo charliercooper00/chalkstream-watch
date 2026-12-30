@@ -71,3 +71,4 @@ button:disabled{opacity:.6}
 
 @media(min-width:700px){body{padding-bottom:3rem}.masthead .wrap{display:flex;align-items:center;justify-content:space-between;gap:1rem}.tabs{position:static;display:flex;border:3px solid var(--ink);padding:0}.tabs a{flex-direction:row;gap:.5rem;padding:.6rem 1.1rem}.tabs svg{width:1.4rem;height:1.4rem}.count{position:static}.filters{flex-wrap:wrap;margin-inline:0;padding-inline:0}.gauge summary{grid-template-columns:minmax(0,1fr) 10rem 6.5rem}.spark{width:10rem}}
 @media(prefers-reduced-motion:reduce){button:active{transform:none}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}

@@ -13,20 +13,19 @@ The [public page](https://charliercooper00.github.io/chalkstream-watch/) shows 2
 
 ## In testing: private diary
 
-The code covers sign-in, favourite stations and a trip log, backed by Supabase. Trips saved offline wait in an IndexedDB outbox and sync later, even if the login expired in the meantime. Trips can be edited, deleted and exported. It is switched on for invited test accounts only, with public sign-up turned off.
+The code covers sign-in, favourite stations and a trip log, backed by Supabase. Trips saved offline wait in an IndexedDB outbox and sync later, even if the login expired in the meantime. Trips can be edited, deleted and exported. Weather and river levels are added to each trip, and a look-back view charts the diary. It is switched on for invited test accounts only, with public sign-up turned off.
 
 [The migration](supabase/migrations/202612280001_private_diary.sql) creates `profiles`, `favourites` and `fishing_trips`. Row-level security limits each account to its own rows. It has been applied to a test project with public sign-up turned off, where selected cross-user checks passed.
 
 To finish before anyone uses it for real records:
 
 - Test real network loss on a phone, several devices, invitation emails and two accounts through the API.
-- Apply [the third migration](supabase/migrations/202612300002_trip_editing.sql), which lets people edit their own trips.
+- Apply [the fourth migration](supabase/migrations/202612300003_trip_conditions.sql), which stores weather and river levels with trips.
 - Add account deletion.
 - Set up an email sender for invitations and password resets. Supabase's built-in email service is not suitable for inviting people outside the project team.
 
 ## Next, once the diary is reliable
 
-- Attach the river conditions at the time to each trip, keeping the source and observation time.
 - Email diary backups and simple personal summaries to people who opt in.
 - Store longer histories. The EA flood-monitoring API only offers recent readings, so anything beyond 28 days needs its own storage and a retention limit.
 

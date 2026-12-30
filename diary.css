@@ -13,6 +13,7 @@
 .trip{padding:.4rem .5rem 0;margin-bottom:.8rem}
 .trip-top{display:flex;justify-content:space-between;gap:.75rem}.trip-top strong{font-size:1.2rem;font-weight:800}
 .trip p{margin:.2rem 0;overflow-wrap:anywhere}.trip .notes{white-space:pre-line}
+.conditions{margin:.6rem 0 .3rem;padding-left:.7rem;border-left:5px solid var(--purple);font-size:.95rem}.credit{margin:-.8rem 0 1.75rem}
 .trip-catch{text-align:right;font-weight:600}
 .trip-actions,.button-row{display:flex;flex-wrap:wrap;gap:.6rem}.trip-actions{margin:.2rem -.6rem 0}
 .trip-actions button{border:0;background:none;color:var(--purple);font-weight:700;padding:.4rem .6rem}
@@ -20,3 +21,25 @@
 .panel[open]>summary{margin-bottom:.5rem}
 .plain-list{margin-bottom:0}.plain-list li{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.35rem 0;border-bottom:1px solid var(--line)}
 #sign-out{margin-top:1.2rem}
+
+.segments.two{grid-template-columns:1fr 1fr;margin-bottom:1.25rem}
+.year-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:.8rem}.year-head h3{font-size:2.1rem}.year-head button{font-size:1.5rem;line-height:1;min-width:3rem}.year-head button:disabled{visibility:hidden}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem;margin:0 0 1rem}
+.tiles div{display:flex;flex-direction:column;background:var(--card);color:var(--ink);border:3px solid var(--ink);padding:.5rem .6rem}
+.tiles dt{font-weight:600;color:var(--soft)}.tiles dd{margin:0;font-size:2rem;font-weight:800;line-height:1.1}
+#lookback .panel p{margin:.4rem 0 .8rem}
+.months{display:grid;grid-template-columns:repeat(12,1fr);gap:2px}
+.months .month{min-width:0;min-height:0;padding:.2rem 0;border:0;background:none;display:grid;gap:.25rem;justify-items:center}
+.month[aria-pressed=true] .month-name{background:var(--ink);color:var(--mint)}
+.month-name{width:100%;font-weight:700;border-top:2px solid var(--ink);padding:.15rem 0}
+.plot{height:8rem;width:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;margin-bottom:-.25rem}
+.plot b{font-size:.85rem}.column{flex:0 1 auto;width:70%;max-width:24px;background:var(--purple)}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
+.weekday{font-size:.8rem;font-weight:700;color:var(--soft)}
+.day{aspect-ratio:1;min-width:0;min-height:0;padding:.15rem 0;font-size:.85rem;color:var(--soft);line-height:1.1}
+.days .trip-day{display:flex;flex-direction:column;align-items:center;justify-content:space-between;border:2px solid var(--ink);background:var(--mint);color:var(--ink);font-weight:600}
+.days .trip-day.blank{background:#fff}.days .trip-day{font-size:.78rem;line-height:1}.trip-day svg{flex:none;width:62%;height:auto;fill:var(--purple)}.trip-day.blank svg{fill:none;stroke:var(--soft);stroke-width:.5}
+.days .trip-day[aria-pressed=true]{background:var(--ink);color:var(--mint)}.trip-day[aria-pressed=true] svg{fill:var(--mint)}
+.bars{list-style:none;margin:0;padding:0;display:grid;gap:.6rem}.bars li{display:grid;grid-template-columns:8.5rem 1fr;gap:.6rem;align-items:center}
+.bar-name{font-weight:700}.bar-name small{display:block;font-weight:400;color:var(--soft)}
+.bar-track{display:flex;align-items:center;gap:.4rem;border-left:2px solid var(--ink);min-height:1.4rem}.bar{height:1.1rem;background:var(--purple)}
