@@ -71,7 +71,7 @@ function gauge(station) {
   if (trend || height) {
     const state = el("span", null, "gauge-state");
     if (trend) { const arrow = el("span", {Rising: "▲", Falling: "▼", Steady: "▬"}[trend], "arrow"); arrow.setAttribute("aria-hidden", "true"); state.append(arrow, el("span", trend)); }
-    if (height) state.append(el("span", station.season ? `${height} for ${station.season.when}` : height, "height " + height.toLowerCase()));
+    if (height) state.append(el("span", station.season ? `${height} for ${station.season.when.split(" ")[1].slice(0, 3)}` : height, "height " + height.toLowerCase()));
     title.append(state);
   }
   if (status.kind) title.append(el("span", status.label, "badge"));
