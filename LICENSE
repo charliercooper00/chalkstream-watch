@@ -1,0 +1,15 @@
+Copyright (c) 2026 Charlie Cooper. All rights reserved.
+
+This project is public so that it can be viewed as part of a portfolio. No licence is
+given to use it more widely. Without written permission, you may not copy, change,
+publish, share or sell the code, the design or the artwork, or present any part of it
+as your own work. Viewing and forking within GitHub, as its terms of service allow,
+is not affected.
+
+This notice does not cover material that belongs to others:
+
+- River data: Environment Agency, Open Government Licence v3.0.
+- Weather estimates: Open-Meteo.com, CC BY 4.0.
+- vendor/supabase-js: Supabase, MIT licence.
+
+To ask about using any of this project, open an issue on its GitHub page.

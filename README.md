@@ -6,6 +6,12 @@ A mobile-friendly environmental data prototype for exploring river conditions ar
 
 **Status: prototype, not a safety service.** The public conditions page is live on GitHub Pages and refreshed hourly by a scheduled workflow. The diary has been tested against a private Supabase project but is not ready for real personal records or public use. The diary on the published site is for invited test accounts only.
 
+| Rivers | Diary | Look back |
+| --- | --- | --- |
+| <img src="docs/screenshots/rivers.png" width="250" alt="River levels on the Test, with a seven-day chart for Longbridge"> | <img src="docs/screenshots/diary.png" width="250" alt="A diary entry with the weather and river levels during the trip"> | <img src="docs/screenshots/look-back.png" width="250" alt="A year of catches as a monthly chart and a calendar"> |
+
+River readings are real, from 30 December 2026. The diary trips and their weather are made-up examples.
+
 ## What it demonstrates
 
 - A Python collector retrieves and validates station metadata, levels and flows from two Environment Agency APIs. Requests have bounded retries; earlier cached observations are labelled when a refresh fails.
@@ -68,3 +74,7 @@ The live page tracks 26 selected measures from the EA flood-monitoring and Hydro
 EA Hydrology returns some timestamps without an offset; the EA states its hydrological data are recorded in GMT year-round. The app interprets them as GMT and displays UK local time. The EA water day runs from 09:00 GMT to 09:00 GMT the next day; a daily mean is not an instantaneous reading. See the [EA GMT guidance](https://environment.data.gov.uk/support/faqs/275875350/275875667) and [water-day definition](https://environment.data.gov.uk/support/faqs/275875350/275875633).
 
 The app uses Environment Agency flood and river level data from the [real-time data API (Beta)](https://environment.data.gov.uk/flood-monitoring/doc/reference) and the [Hydrology API](https://environment.data.gov.uk/hydrology/doc/reference), under the [Open Government Licence v3](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). See [DATA_AUDIT.md](DATA_AUDIT.md) for station selection, source details and coverage, and [ROADMAP.md](ROADMAP.md) for planned work.
+
+## Copyright
+
+© 2026 Charlie Cooper. All rights reserved. The code, design and artwork can be viewed here but not reused without permission. See [LICENSE](LICENSE), which also lists the data and library that belong to others.
