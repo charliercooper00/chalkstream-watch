@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(23);
+select plan(24);
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values ('00000000-0000-0000-0000-000000000001', 'authenticated', 'authenticated', 'a@example.test', '', now(), now()),
        ('00000000-0000-0000-0000-000000000002', 'authenticated', 'authenticated', 'b@example.test', '', now(), now());
@@ -37,6 +37,7 @@ select is((select count(*) from public.fishing_trips where user_id = '00000000-0
 select is((select notes from public.fishing_trips where id = '10000000-0000-0000-0000-000000000002'), 'private', 'B notes are unchanged');
 set local role anon;
 select throws_ok($$select * from public.fishing_trips$$, '42501', null, 'signed-out visitors cannot read trips');
+select is(public.awake(), true, 'the hourly update can ask whether the database is awake');
 reset role;
 select * from finish();
 rollback;

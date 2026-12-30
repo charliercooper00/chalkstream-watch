@@ -73,3 +73,18 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+  diary:
+    # Supabase pauses free projects after about a week without use. This asks the diary database a
+    # question that reads nothing, and says so here if it does not answer. It never stops the river page.
+    if: github.ref == 'refs/heads/main' && vars.SUPABASE_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the diary database is awake
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          answer=$(curl -sS --retry 2 --max-time 30 -H "apikey: $SUPABASE_PUBLISHABLE_KEY" "${SUPABASE_URL%/}/rest/v1/rpc/awake" || true)
+          if [ "$answer" = "true" ]; then echo "The diary database is awake."
+          else echo "::warning title=The diary database did not answer::It may be paused. Open the project in the Supabase dashboard to resume it."; fi
