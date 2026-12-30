@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(28);
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values ('00000000-0000-0000-0000-000000000001', 'authenticated', 'authenticated', 'a@example.test', '', now(), now()),
        ('00000000-0000-0000-0000-000000000002', 'authenticated', 'authenticated', 'b@example.test', '', now(), now());
@@ -8,6 +8,8 @@ insert into public.fishing_trips (id, user_id, fishing_date, river, notes)
 values ('10000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000002', '2026-01-01', 'Nadder', 'private');
 insert into public.favourites (user_id, station_key) values ('00000000-0000-0000-0000-000000000002', 'private-station');
 insert into public.profiles (id, display_name) values ('00000000-0000-0000-0000-000000000002', 'B');
+
+insert into public.app_settings (name, value) values ('help_email', 'help@example.test');
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', true);
@@ -32,10 +34,14 @@ select throws_ok($$update public.fishing_trips set conditions = '[]' where id = 
 select throws_ok($$update public.fishing_trips set conditions = jsonb_build_object('x', repeat('y', 5000)) where id = '10000000-0000-0000-0000-000000000003'$$, '23514', null, 'conditions stay small');
 select isnt_empty($$delete from public.fishing_trips where id = '10000000-0000-0000-0000-000000000003' returning id$$, 'A can delete their own trip');
 select is_empty($$delete from public.fishing_trips where id = '10000000-0000-0000-0000-000000000002' returning id$$, 'A cannot delete B trip by its id');
+select is((select value from public.app_settings where name = 'help_email'), 'help@example.test', 'signed-in people can read where to report a problem');
+select throws_ok($$update public.app_settings set value = 'other@example.test'$$, '42501', null, 'signed-in people cannot change settings');
+select throws_ok($$insert into public.app_settings values ('x', 'y')$$, '42501', null, 'signed-in people cannot add settings');
 reset role;
 select is((select count(*) from public.fishing_trips where user_id = '00000000-0000-0000-0000-000000000002'), 1::bigint, 'B trip is untouched');
 select is((select notes from public.fishing_trips where id = '10000000-0000-0000-0000-000000000002'), 'private', 'B notes are unchanged');
 set local role anon;
+select throws_ok($$select * from public.app_settings$$, '42501', null, 'signed-out visitors cannot read settings');
 select throws_ok($$select * from public.fishing_trips$$, '42501', null, 'signed-out visitors cannot read trips');
 select is(public.awake(), true, 'the hourly update can ask whether the database is awake');
 reset role;

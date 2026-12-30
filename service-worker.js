@@ -2,7 +2,7 @@
 const VERSION = 'dev';
 const CACHE = `chalkstream-shell-${VERSION}`;
 // These files only work together, so they are saved and replaced as one set and never mixed.
-const APP = ['./', './index.html', './styles.css', './diary.css', './freshness.js', './app.js', './diary.mjs', './diary-core.mjs', './conditions.mjs', './lookback.mjs', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/logo.svg', './icons/knit.woff2', './vendor/supabase-js-2.57.4.mjs'];
+const APP = ['./', './index.html', './styles.css', './diary.css', './freshness.js', './app.js', './diary.mjs', './diary-core.mjs', './conditions.mjs', './lookback.mjs', './tour.mjs', './report.mjs', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/logo.svg', './icons/knit.woff2', './vendor/supabase-js-2.57.4.mjs'];
 // These change without a release, so the newest copy is used whenever there is signal.
 const LIVE = ['./config.js', './data/snapshot.json'];
 const appPaths = new Set(APP.map(file => new URL(file, self.location).pathname));

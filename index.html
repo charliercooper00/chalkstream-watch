@@ -9,6 +9,7 @@
   <script src="freshness.js" defer></script>
   <script src="app.js" defer></script>
   <script type="module" src="diary.mjs"></script>
+  <script type="module" src="tour.mjs"></script>
 </head>
 <body>
   <header class="masthead"><div class="wrap">
@@ -21,17 +22,17 @@
 
   <main class="wrap">
     <section id="view-rivers" aria-labelledby="river-heading">
-      <div class="view-head"><h2 id="river-heading">River levels</h2><p id="updated" class="muted" role="status">Loading readings…</p></div>
+      <div class="view-head"><h2 id="river-heading">River levels</h2><button class="help" type="button">Help</button><p id="updated" class="muted" role="status">Loading readings…</p></div>
       <p id="snapshot-warning" class="warning" role="status" hidden></p>
       <div class="filters" role="group" aria-label="Choose a river" id="filters"></div>
       <fieldset class="segments"><legend>Chart period</legend><label><input type="radio" name="history-window" value="1"><span>24 hours</span></label><label><input type="radio" name="history-window" value="7" checked><span>7 days</span></label><label><input type="radio" name="history-window" value="28"><span>28 days</span></label></fieldset>
       <div id="results"></div>
       <p class="safety"><strong>For information, not safety decisions.</strong> Readings can be late or missing, and a gauge does not describe every part of a river.</p>
-      <details class="about"><summary>About these readings</summary><p><b>Rising</b> or <b>falling</b> compares the last three hours with the same time a day earlier. <b>Steady</b> means a change of less than 1 cm, or 3% for flow. <b>Low</b>, <b>normal</b> and <b>high</b> use the Environment Agency's normal range for each level gauge. They don't publish one for flow.</p><p>The <b>rain forecast</b> is in millimetres a day for one point on each river, by <a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Chalkstreams are fed mostly from underground, so rain can take weeks to show in the river.</p><p>Water level is measured relative to a gauge datum, so levels at different stations are not directly comparable. Flow is a volume per second; flow and level can come from different gauges. Daily mean flows are separate from 15-minute instantaneous readings.</p><p>The EA records Hydrology timestamps in GMT year-round. Daily means cover a water day starting at 09:00 GMT.</p><p>Measurements may be delayed, revised or unchecked. A missing reading does not mean the river is dry or safe. This early prototype does not yet include forecasts or water quality.</p><p>This uses Environment Agency flood and river level data from the <a href="https://environment.data.gov.uk/flood-monitoring/doc/reference">real-time data API (Beta)</a> and flow data from the <a href="https://environment.data.gov.uk/hydrology/doc/reference">EA Hydrology API</a>, under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence</a>.</p></details>
+      <details class="about"><summary>About these readings</summary><p><b>Rising</b> or <b>falling</b> compares the last three hours with the same time a day earlier. <b>Steady</b> means a change of less than 1 cm, or 3% for flow. <b>Low</b>, <b>normal</b> and <b>high</b> use the Environment Agency's normal range for each level gauge. They don't publish one for flow.</p><p>The <b>rain forecast</b> is in millimetres a day for one point on each river, by <a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Chalkstreams are fed mostly from underground, so rain can take weeks to show in the river.</p><p>Water level is measured relative to a gauge datum, so levels at different stations are not directly comparable. Flow is a volume per second; flow and level can come from different gauges. Daily mean flows are separate from 15-minute instantaneous readings.</p><p>The EA records Hydrology timestamps in GMT year-round. Daily means cover a water day starting at 09:00 GMT.</p><p>Measurements may be delayed, revised or unchecked. A missing reading does not mean the river is dry or safe. The app does not include river forecasts or water quality.</p><p>This uses Environment Agency flood and river level data from the <a href="https://environment.data.gov.uk/flood-monitoring/doc/reference">real-time data API (Beta)</a> and flow data from the <a href="https://environment.data.gov.uk/hydrology/doc/reference">EA Hydrology API</a>, under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence</a>.</p></details>
     </section>
 
     <section id="view-diary" aria-labelledby="diary-heading" hidden>
-      <div class="view-head"><h2 id="diary-heading">Fishing diary</h2><p id="private-status" class="muted" role="status">Checking account setup…</p></div>
+      <div class="view-head"><h2 id="diary-heading">Fishing diary</h2><button class="help" type="button">Help</button><p id="private-status" class="muted" role="status">Checking account setup…</p></div>
       <div id="account-area" hidden>
         <form id="sign-in" class="panel form"><label class="wide">Email <input name="email" type="email" autocomplete="email" required></label><label class="wide">Password <input name="password" type="password" autocomplete="current-password" required></label><button class="primary wide">Sign in</button><p class="muted wide">Accounts are by invitation. The first sign-in needs a connection.</p></form>
         <div id="signed-in" hidden>
@@ -61,8 +62,8 @@
           <p class="muted credit">Weather and river levels are added once a trip is over and there is signal. Weather is an estimate for the river, not a measurement, by <a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).</p>
           </div>
           <details class="panel"><summary>Favourite gauges</summary><ul id="favourite-list" class="plain-list"></ul><form id="favourite-form" class="form"><label class="wide">Gauge <select name="station" required></select></label><button>Add favourite</button></form></details>
-          <details class="panel"><summary>Export your diary</summary><p class="muted">Trips are not backed up automatically, so keep a copy now and then. The full copy also includes your favourites.</p><div class="button-row"><button id="export-csv" type="button">Spreadsheet (CSV)</button><button id="export-json" type="button">Full copy (JSON)</button></div></details>
-          <details class="panel"><summary>Account</summary><p>Signed in as <span id="account-name"></span></p>
+          <details id="export-panel" class="panel"><summary>Export your diary</summary><p class="muted">Trips are not backed up automatically, so keep a copy now and then. The full copy also includes your favourites.</p><div class="button-row"><button id="export-csv" type="button">Spreadsheet (CSV)</button><button id="export-json" type="button">Full copy (JSON)</button></div></details>
+          <details id="account-panel" class="panel"><summary>Account</summary><p>Signed in as <span id="account-name"></span></p>
             <form id="profile-form" class="form"><label class="wide">Display name <input name="display_name" maxlength="80" required></label><button>Save name</button></form>
             <form id="password-form" class="form"><label class="wide">New password <input name="password" type="password" minlength="8" autocomplete="new-password" required></label><button>Save password</button><p id="password-status" class="wide" role="status"></p></form>
             <button id="sign-out" type="button">Sign out</button></details>
@@ -70,4 +71,19 @@
       </div>
     </section>
   </main>
+
+  <dialog id="help" class="help-box" aria-labelledby="help-title"><div class="panel">
+    <h3 id="help-title">Help</h3>
+    <button id="help-tour" class="primary big" type="button">Show me round</button>
+    <details><summary>Put it on your home screen</summary><p><b>iPhone:</b> open this page in Safari, tap Share, then Add to Home Screen. <b>Android:</b> open the browser menu, then tap Add to Home screen.</p></details>
+    <details><summary>Use it with no signal</summary><p>You see the last readings the phone saved, with the time they were collected. New trips wait on the phone and are sent when you open the app with signal.</p></details>
+    <details><summary>Change a trip</summary><p>Tap Edit under the trip. Trips that have already been sent need signal to change or delete.</p></details>
+    <details><summary>Forgotten password</summary><p>Ask the person who invited you to set a new one.</p></details>
+    <button id="help-report" type="button" hidden>Report a problem</button><p id="help-report-note" class="muted">Sign in to the diary to report a problem.</p>
+    <button id="help-close" type="button">Close</button>
+  </div></dialog>
+  <dialog id="tour" class="tour" aria-labelledby="tour-title" aria-describedby="tour-text">
+    <div class="tour-spot"></div>
+    <div class="tour-bubble"><h3 id="tour-title"></h3><p id="tour-text"></p><div class="tour-buttons"><span id="tour-count" class="muted"></span><button id="tour-skip" type="button">Skip</button><button id="tour-next" type="button">Next</button></div></div>
+  </dialog>
 </body></html>

@@ -78,3 +78,21 @@ button:disabled{opacity:.6}
 .rain{padding:.3rem .35rem;margin-bottom:.6rem}.rain-head{display:flex;justify-content:space-between;gap:.5rem;margin:0 0 .4rem}.rain-head span{color:var(--soft)}
 .rain ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,1fr);gap:.3rem;text-align:center}.rain li{display:grid;line-height:1.25}.rain li>span:last-child{color:var(--soft);font-size:.9rem}
 .rain-plot{height:2.5rem;display:flex;align-items:flex-end;justify-content:center;border-bottom:2px solid var(--ink);margin-bottom:.15rem}.rain-bar{width:22px;background:var(--purple)}
+
+/* Help, and the tour that points at each button in turn. */
+.view-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 .75rem}.view-head p{grid-column:1/-1}
+.help{padding:.3rem .8rem}
+.help-box{width:min(26rem,calc(100% - 1.5rem));max-height:calc(100% - 2rem);padding:0;border:0;background:none;color:var(--ink)}
+.help-box::backdrop{background:#17110fcc}
+.help-box .panel{margin:0;padding:.75rem}.help-box .big{margin:.9rem 0 .5rem}
+.help-box details{border-bottom:3px dotted var(--line)}.help-box summary{font-weight:700;padding:.7rem 0;cursor:pointer}.help-box details p{margin:0 0 .8rem}
+#help-close{width:100%;margin-top:1rem}
+.tour{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:none;overflow:hidden;touch-action:none;overscroll-behavior:contain}
+.tour::backdrop{background:none}
+.tour-spot{position:absolute;outline:4px solid var(--warn);box-shadow:0 0 0 200vmax #17110fcc}
+.tour-bubble{position:absolute;width:min(21rem,calc(100% - 1.5rem));padding:.9rem 1rem;background:var(--card);color:var(--ink);border:4px solid var(--ink);box-shadow:0 0 0 4px var(--mint)}
+.tour-bubble::after{content:"";position:absolute;left:var(--point);bottom:-14px;margin-left:-10px;border:10px solid transparent;border-bottom:0;border-top-color:var(--mint)}
+.tour-bubble.below::after{bottom:auto;top:-14px;border-top:0;border-bottom:10px solid var(--mint)}
+.tour-bubble h3{font-size:1.5rem;font-palette:normal}.tour-bubble p{margin:.5rem 0 .8rem}
+.tour-buttons{display:flex;align-items:center;gap:.6rem}.tour-buttons .muted{margin-right:auto;color:var(--soft)}
+#tour-next{background:var(--ink);color:var(--mint)}

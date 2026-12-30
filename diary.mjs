@@ -1,6 +1,7 @@
 import { config } from './config.js';
 import { missingConditions, riverText, weatherText, weatherUrl } from './conditions.mjs';
 import { renderLookback } from './lookback.mjs';
+import { problemEmail } from './report.mjs';
 import { editableFields, openQueue, readAll, sameOuting, sameSpelling, sendTrip, sessionState, syncPending, tripFromForm, tripsToCsv, SPECIES, usedBefore } from './diary-core.mjs';
 
 const $ = id => document.getElementById(id);
@@ -15,7 +16,7 @@ let editing = null; // The trip being corrected in the form, or null when adding
 const OWNER_KEY = 'chalkstream-diary-owner';
 const AUTH_KEY = 'chalkstream-auth';
 function remembered() { try { const saved = JSON.parse(localStorage.getItem(OWNER_KEY)); return saved?.id ? saved : null; } catch { return null; } }
-function remember(owner) { try { if (owner) localStorage.setItem(OWNER_KEY, JSON.stringify({id: owner.id, email: owner.email})); else for (const key of [OWNER_KEY, LISTS_KEY]) localStorage.removeItem(key); } catch { /* Offline sign-in memory is optional. */ } }
+function remember(owner) { try { if (owner) localStorage.setItem(OWNER_KEY, JSON.stringify({id: owner.id, email: owner.email})); else for (const key of [OWNER_KEY, LISTS_KEY, HELP_KEY]) localStorage.removeItem(key); } catch { /* Offline sign-in memory is optional. */ } }
 
 function check(result) { if (result.error) throw result.error; return result.data; }
 function report(error) { status('Could not complete that action. ' + (error.message || 'Please try again.')); }
@@ -213,17 +214,33 @@ async function refreshFavourites() {
     check(await client.from('favourites').delete().eq('user_id', user.id).eq('station_key', fav.station_key)); await refreshFavourites();
   }]));
 }
+// Where problems are sent is kept in the database, not in the public code, and remembered for use without signal.
+const HELP_KEY = 'chalkstream-help-email';
+function showReport() {
+  let address = ''; try { address = user ? localStorage.getItem(HELP_KEY) || '' : ''; } catch { /* Shown after the next sign-in. */ }
+  $('help-report').hidden = !address; $('help-report-note').hidden = !!user; return address;
+}
+async function refreshReport() {
+  const owner = user.id, {data, error} = await client.from('app_settings').select('value').eq('name', 'help_email').maybeSingle();
+  if (error || user?.id !== owner) return; // The setting may not have been added yet.
+  try { if (data) localStorage.setItem(HELP_KEY, data.value); else localStorage.removeItem(HELP_KEY); } catch { /* Optional. */ }
+  showReport();
+}
+async function reportProblem() {
+  const release = (await caches.keys().catch(() => [])).find(key => key.startsWith('chalkstream-shell-'))?.slice(18, 25);
+  location.href = problemEmail(showReport(), {release, collected: snapshot?.generated_at, tab: $('view-diary').hidden ? 'Rivers' : 'Diary', online: navigator.onLine, waiting: (await queue.forUser(user.id)).length, device: navigator.userAgent}, new Date());
+}
 async function showSession(next) {
   user = next.user; live = next.live;
   if (live) remember(user);
   if (!user) { closeForm(); $('diary-count').hidden = true; }
-  $('sign-in').hidden = !!user; $('signed-in').hidden = !user;
+  showReport(); $('sign-in').hidden = !!user; $('signed-in').hidden = !user;
   shown = []; $('trip-list').replaceChildren(); $('lookback').replaceChildren(); $('favourite-list').replaceChildren();
   if (!user) { status('Sign in with your invitation.'); return; }
   $('account-name').textContent = user.email || 'Signed in';
   status(live ? 'Private to your account.' : 'No connection. New trips are saved on this device and will sync when you are back online.');
   await refreshQueue();
-  if (live) { await sync(); await refreshFavourites(); }
+  if (live) { await sync(); await refreshFavourites(); refreshReport().catch(() => {}); }
   await refreshTrips();
 }
 // Check the login again, for example when signal returns. One check runs at a time.
@@ -284,6 +301,7 @@ async function start() {
   for (const choice of document.querySelectorAll('[name=diary-view]')) choice.addEventListener('change', showLookback);
   $('trip-form').elements.river.addEventListener('change', () => fillPlaces(''));
   for (const id of ['place', 'fish']) $(`${id}-choice`).addEventListener('change', () => showOther(id, true));
+  $('help-report').addEventListener('click', () => reportProblem().catch(report));
   $('new-trip').addEventListener('click', newTrip);
   $('cancel-edit').addEventListener('click', closeForm);
   $('sync-trips').addEventListener('click', () => (live ? sync() : connect()).catch(report));
