@@ -44,12 +44,15 @@ jobs:
               print(f"::warning title={len(failed)} of {len(stations)} measures not fully refreshed::" + "%0A".join(failed))
           PY
       - name: Assemble the site
-        # Only listed files are published. The example configuration keeps the private diary switched off.
+        # Only listed files are published. The diary is on only when both repository variables are set.
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
         run: |
           mkdir -p _site/data
           cp index.html styles.css diary.css freshness.js app.js diary.mjs diary-core.mjs service-worker.js manifest.webmanifest _site/
           cp -r icons vendor _site/
-          cp config.example.js _site/config.js
+          python3 write_config.py _site/config.js
           cp data/snapshot.json _site/data/
       - uses: actions/upload-pages-artifact@v4
         with:
