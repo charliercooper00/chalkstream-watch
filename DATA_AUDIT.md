@@ -1,10 +1,10 @@
 # Wiltshire and Hampshire rivers: initial data audit
 
-Checked 28 December 2026. This is an initial audit of the Environment Agency (EA) flood-monitoring API, not a complete survey of all hydrology, pollution or ecological datasets.
+Checked 28 December 2026, with the Test and Itchen added on 30 December. This is an initial audit of the Environment Agency (EA) flood-monitoring API, not a complete survey of all hydrology, pollution or ecological datasets.
 
-The EA provides this beta API under the Open Government Licence v3, without registration. Required attribution is displayed in the prototype. [EA API reference](https://environment.data.gov.uk/flood-monitoring/doc/reference); [licence](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
+The EA provides this beta API under the Open Government Licence v3, without registration. Required attribution is displayed on the page. [EA API reference](https://environment.data.gov.uk/flood-monitoring/doc/reference); [licence](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
 
-| River | Selected level stations (EA IDs) | Selected flow station | Live snapshot result |
+| River | Selected level stations (EA IDs) | Selected flow station | Result when checked |
 |---|---|---|---|
 | Hampshire Avon | Salisbury Ashley Road 43165; Amesbury 43113 | Amesbury WISKI 432130 (EA Hydrology) | Level, 15-minute flow and daily mean flow returned observations |
 | Nadder | Tisbury 43108; Wilton 43109 | Wilton WISKI 432210 (EA Hydrology) | Level, 15-minute flow and daily mean flow returned observations |
@@ -34,13 +34,13 @@ The collector selects one 15-minute instantaneous stage measure per level statio
 
 ## Recency and limitations
 
-The EA says readings are usually measured every 15 minutes, but telemetry transfer often occurs only once or twice daily and individual measurements may update at different rates. The API documents recent readings for up to four weeks. A 28-day collection returned history for all 12 selected measures; the first and last timestamps are visible in the app. Missing intervals exist, so the charts break lines for gaps exceeding 45 minutes. The collector rejects a response advertising a next page rather than displaying a potentially truncated series; automatic pagination is not yet implemented. Historical archives and the [National River Flow Archive](https://nrfa.ceh.ac.uk/data/search) need separate review before presenting long-term series.
+The EA says readings are usually measured every 15 minutes, but telemetry transfer often occurs only once or twice daily and individual measurements may update at different rates. The API documents recent readings for up to four weeks. The first 28-day collection returned history for all 12 flood-monitoring measures then selected; the first and last timestamps are visible in the app. Missing intervals exist, so the charts break lines for gaps exceeding 45 minutes. The collector rejects a response advertising a next page rather than displaying a potentially truncated series; automatic pagination is not yet implemented. Historical archives and the [National River Flow Archive](https://nrfa.ceh.ac.uk/data/search) need separate review before presenting long-term series.
 
-Latest is not the same as current: the page shows the snapshot collection time and each observation time, and flags timestamps more than 48 hours old (for daily means this is measured from the start of the water day). This is a display threshold, not an EA quality assessment. No independent validation or water-quality inference has been performed. The collector retries temporary connection errors, timeouts, rate limits and selected server errors twice with bounded delays, with two concurrent workers. Failed individual readings and histories use clearly labelled previous cached data when the exact same measure is available; otherwise they remain unavailable. A completely failed run preserves the previous snapshot. Retries cannot guarantee the upstream service has data.
+Latest is not the same as current: the page shows the snapshot collection time and each observation time, and flags readings more than 48 hours old, or 96 hours for daily means, measured from the start of the water day. This is a display threshold, not an EA quality assessment. No independent validation or water-quality inference has been performed. The collector retries temporary connection errors, timeouts, rate limits and selected server errors twice with bounded delays, with two concurrent workers. Failed individual readings and histories use clearly labelled previous cached data when the exact same measure is available; otherwise they remain unavailable. A completely failed run preserves the previous snapshot. Retries cannot guarantee the upstream service has data.
 
 ## Next audit steps
 
 - Check the meaning of individual quality flags before combining series with other sources.
-- Add tested pagination, scheduled collection and robust long-term historical storage before extending chart coverage beyond the current 28-day snapshot.
+- Add tested pagination and long-term storage before extending charts beyond the current 28 days.
 - Audit EA hydrology, groundwater, weather, water-quality, storm-overflow and ecology sources individually, including licence and temporal limitations.
-- Check the platform's freshness against the supplier, monitor failure rates and establish a central scheduler before public deployment.
+- Compare the live page's freshness with the supplier and monitor how often the hourly collection fails.

@@ -1,8 +1,10 @@
 # Chalkstream Watch
 
+[Open Chalkstream Watch](https://charliercooper00.github.io/chalkstream-watch/) · River conditions, updated hourly
+
 A mobile-friendly environmental data prototype for exploring river conditions around Salisbury and west Hampshire, with an experimental private fishing diary. It brings Environment Agency observations together for the Hampshire Avon, Nadder, Wylye, Bourne, Ebble, Test and Itchen and provides a foundation for a more fishing-focused product.
 
-**Status: prototype, not a safety service.** The public conditions view can be published to GitHub Pages and refreshed hourly by a scheduled workflow. The diary has been tested against a private Supabase project but is not ready for real personal records or public use. The published site keeps the diary switched off.
+**Status: prototype, not a safety service.** The public conditions page is live on GitHub Pages and refreshed hourly by a scheduled workflow. The diary has been tested against a private Supabase project but is not ready for real personal records or public use. The published site keeps the diary switched off.
 
 ## What it demonstrates
 
@@ -26,7 +28,7 @@ Python collector ── validation, retries, cache ──▶ public JSON snapsho
                                          IndexedDB pending-trip outbox
 ```
 
-[`publish.yml`](.github/workflows/publish.yml) runs the collector hourly and publishes the page and snapshot to GitHub Pages, once Pages is enabled with **GitHub Actions** as its source. Snapshots are published as a site artifact, not committed, and nothing is written to a database. If a run fails, the site keeps its previous snapshot; if a single gauge fails, its last reading is reused and labelled **Earlier reading**. GitHub can delay scheduled runs, and turns schedules off after 60 days without repository activity. The copy in `data/` is a point-in-time example for local use. The page reports when it was collected and each reading's observation time.
+[`publish.yml`](.github/workflows/publish.yml) runs the collector hourly and publishes the page and snapshot to GitHub Pages. To run it in a fork, enable Pages with **GitHub Actions** as the source. Snapshots are published as a site artifact, not committed, and nothing is written to a database. If a run fails, the site keeps its previous snapshot; if a single gauge fails, its last reading is reused and labelled **Earlier reading**. GitHub can delay scheduled runs, and turns schedules off after 60 days without repository activity. The copy in `data/` is a point-in-time example for local use. The page reports when it was collected and each reading's observation time.
 
 ## Run locally
 
@@ -49,13 +51,13 @@ node --test tests/diary-core.test.mjs tests/freshness.test.mjs
 node --check app.js && node --check freshness.js && node --check diary.mjs && node --check service-worker.js
 ```
 
-The latest local run passed **15 Python collector tests** and **5 JavaScript queue tests** and **5 freshness tests**. The migration was applied to a Supabase test project; selected database checks denied another user's reads, inserts and deletes. A test account signed in, favourites were added and removed, and a Safari test simulated an application-level connection failure: queued test trips survived a reload and each appeared once in the database after reconnecting. Test records were removed afterwards. A GitHub Actions workflow runs the Python and JavaScript checks on pushes and pull requests.
+The latest local run passed **15 Python collector tests**, **5 JavaScript queue tests** and **5 freshness tests**. The migration was applied to a Supabase test project; selected database checks denied another user's reads, inserts and deletes. A test account signed in, favourites were added and removed, and a Safari test simulated an application-level connection failure: queued test trips survived a reload and each appeared once in the database after reconnecting. Test records were removed afterwards. A GitHub Actions workflow runs the Python and JavaScript checks on pushes and pull requests.
 
 These results do **not** establish production security or complete offline support. A true network-loss test, expired-session and cross-device testing, two-account API tests and an invitation-email test are outstanding. Browser storage for unsent trips is unencrypted and relies on device security. Initial sign-in requires connectivity, favourites currently require connectivity, and synced trips are not cached for offline viewing. Editing, user-facing deletion, export, account deletion and email backups remain planned.
 
 ## Data and limitations
 
-The included snapshot contains 24 selected measures from the EA flood-monitoring and Hydrology APIs, collected on 30 December 2026. The six Hydrology series in it (Avon, Nadder and Bourne flows) are earlier readings from 28 December, because that API refused the refresh. Availability varies by gauge and gaps can occur; a missing reading is not evidence of safe or dry conditions. River level is gauge-relative and should not be directly compared across gauges. Flow and level are distinct quantities. Some readings are unchecked and can be revised. No independent scientific validation or water-quality inference has been performed.
+The live page tracks 26 selected measures from the EA flood-monitoring and Hydrology APIs. The example snapshot in this repository holds 24 of them, collected on 30 December 2026 before the Stockbridge and Winchester gauges were added. The six Hydrology series in it (Avon, Nadder and Bourne flows) are earlier readings from 28 December, because that API refused the refresh. Availability varies by gauge and gaps can occur; a missing reading is not evidence of safe or dry conditions. River level is gauge-relative and should not be directly compared across gauges. Flow and level are distinct quantities. Some readings are unchecked and can be revised. No independent scientific validation or water-quality inference has been performed.
 
 EA Hydrology returns some timestamps without an offset; the EA states its hydrological data are recorded in GMT year-round. The app interprets them as GMT and displays UK local time. The EA water day runs from 09:00 GMT to 09:00 GMT the next day; a daily mean is not an instantaneous reading. See the [EA GMT guidance](https://environment.data.gov.uk/support/faqs/275875350/275875667) and [water-day definition](https://environment.data.gov.uk/support/faqs/275875350/275875633).
 
