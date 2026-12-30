@@ -1,5 +1,5 @@
 name: History check
-# A one-off question about how far back the daily records go. Only runs on its own branch.
+# Past records for testing a forecast. Only runs on its own branch.
 on:
   push:
     branches: [history-check]
@@ -8,7 +8,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
