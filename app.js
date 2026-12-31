@@ -133,7 +133,7 @@ function waterPanel(river) {
   const node = el("section", null, "water"), line = el("p"); line.append(el("b", "Water: "), `${state.text} at ${record.place}`); node.append(line);
   if (state.kind !== "fine") {
     node.classList.add("warm");
-    const advice = el("p", state.kind === "warm" ? "Above 19°C, the Environment Agency suggests not fishing for trout, grayling or salmon. " : `It reached ${record.warmest.toFixed(1)}°C on ${shortTime(record.warmest_at)}. Above 19°C, the Environment Agency suggests not fishing for trout, grayling or salmon. `);
+    const advice = el("p", state.kind === "warm" ? "Above 19°C, the Environment Agency says to consider not fishing for salmon, trout and grayling. " : `It reached ${record.warmest.toFixed(1)}°C on ${shortTime(record.warmest_at)}. Above 19°C, the Environment Agency says to consider not fishing for salmon, trout and grayling. `);
     const link = el("a", "Their advice"); link.href = "https://ifm.org.uk/wp-content/uploads/2025/08/Fishing-during-hot-weather.pdf"; link.target = "_blank"; link.rel = "noopener noreferrer"; advice.append(link); node.append(advice);
   }
   node.append(el("p", `Measured ${shortTime(record.observed_at)}`, "muted"));
