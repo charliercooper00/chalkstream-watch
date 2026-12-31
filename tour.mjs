@@ -1,6 +1,7 @@
 // A short tour of the buttons: once on the first visit to each tab, and again from Help.
 const TOURS = {
   rivers: [
+    ['#refresh', 'Refresh', 'Get the newest readings. They are collected about once an hour.'],
     ['#filters', 'Pick a river', 'Show one river on its own. The app remembers your choice.'],
     ['.rain', 'Rain on the way', 'The next five days, in millimetres, and whether the river is likely to rise.'],
     ['.sewage', 'Sewage', 'See if a storm overflow is discharging into the river, or has in the last two days. Tap it for where and when.'],
@@ -10,9 +11,9 @@ const TOURS = {
     ['#view-rivers .help', 'Need a hand?', 'Tap Help to see this again.'],
   ],
   diary: [
-    ['#new-trip', 'Log a trip', 'It works with no signal. Your trip is kept on this phone and sent when you are back online.'],
+    ['#new-trip', 'Log a trip', 'It works with no signal, and you can pin where you fished. Your trip is sent when you are back online.'],
     ['#trip-list .trip, #no-trips', 'Your trips', 'They appear here. Weather and river levels are added for you. Tap Edit to change a trip or add photos, or Share to make a picture of it.'],
-    ['#signed-in .segments', 'Look back', 'See your year: when you went, what you caught and where.'],
+    ['#signed-in .segments', 'Look back', 'See your year, and what the river and weather were like on your best days.'],
     ['#export-panel', 'Keep a copy', 'Save your diary as a spreadsheet now and then.'],
     ['#account-panel', 'Your account', 'Change your password or sign out here.'],
   ],
