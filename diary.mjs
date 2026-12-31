@@ -107,10 +107,10 @@ async function photoUrl(photo) {
   if (!photoUrls.has(photo.id)) photoUrls.set(photo.id, URL.createObjectURL(new Blob([bytes], {type: 'image/jpeg'})));
   return photoUrls.get(photo.id);
 }
-function thumbnail(photo, label) {
+function thumbnail(photo, label, action = () => openPhoto(photo, label)) {
   const button = document.createElement('button'), image = document.createElement('img'); button.type = 'button'; button.className = 'photo'; image.alt = label; button.append(image);
   button.load = () => photoUrl(photo).then(url => { image.src = url; }).catch(() => { button.classList.add('missing'); });
-  button.addEventListener('click', () => openPhoto(photo, label).catch(report)); onScreen.observe(button); return button;
+  button.addEventListener('click', () => action().catch(report)); onScreen.observe(button); return button;
 }
 let viewed = null;
 async function openPhoto(photo, label) {
@@ -119,19 +119,29 @@ async function openPhoto(photo, label) {
 // A picture of one trip to share. It is made again when a tick changes, and is ready before Share is tapped, as phones require.
 let pictured = null;
 async function openPicture(trip) {
-  pictured = {trip, file: null}; $('picture-note').textContent = ''; $('picture-view').querySelector('img').removeAttribute('src');
+  pictured = {trip, file: null, photo: null}; $('picture-note').textContent = ''; $('picture-view').querySelector('img').removeAttribute('src');
   $('picture-view').querySelector('[name=place]').parentElement.hidden = !trip.location && !pinOf(trip); $('picture-view').querySelector('[name=notes]').parentElement.hidden = !trip.notes;
+  // One photo at a time, and none until he picks it.
+  const list = photos.get(trip.id) || []; $('picture-photos').hidden = !list.length;
+  $('picture-photos').querySelector('.photos').replaceChildren(...list.map((photo, i) => {
+    const button = thumbnail(photo, `Photo ${i + 1}`, () => {
+      pictured.photo = pictured.photo === photo ? null : photo;
+      for (const other of $('picture-photos').querySelectorAll('button')) other.setAttribute('aria-pressed', String(other === button && pictured.photo === photo));
+      return drawPicture();
+    }); button.setAttribute('aria-pressed', 'false'); return button;
+  }));
   $('picture-view').showModal(); await drawPicture();
 }
 async function drawPicture() {
   const mine = pictured, show = Object.fromEntries([...$('picture-view').querySelectorAll('input')].map(input => [input.name, input.checked])), turn = mine.turn = (mine.turn || 0) + 1;
-  mine.file = null; $('picture-share').disabled = true;
+  mine.file = null; $('picture-share').disabled = true; $('picture-note').textContent = '';
   try {
+    if (mine.photo) show.photo = await photoUrl(mine.photo);
     const blob = await tripPicture(mine.trip, show); if (pictured !== mine || mine.turn !== turn) return;
     mine.file = new File([blob], `fishing-${mine.trip.river.toLowerCase().replaceAll(' ', '-')}-${mine.trip.fishing_date}.png`, {type: 'image/png'});
     const image = $('picture-view').querySelector('img'); URL.revokeObjectURL(image.src); image.src = URL.createObjectURL(blob);
     image.alt = `${mine.trip.river}, ${mine.trip.catch_count} caught`; $('picture-share').disabled = false;
-  } catch (error) { if (pictured === mine) $('picture-note').textContent = error.message; }
+  } catch (error) { if (pictured === mine && mine.turn === turn) $('picture-note').textContent = error.message; }
 }
 function forgetPicture() { const image = $('picture-view').querySelector('img'); URL.revokeObjectURL(image.src); image.removeAttribute('src'); pictured = null; }
 function forgetPhotos() { if ($('picture-view').open) $('picture-view').close(); for (const url of photoUrls.values()) URL.revokeObjectURL(url); photoUrls.clear(); photos = new Map(); if ($('photo-view').open) $('photo-view').close(); $('photo-view').querySelector('img').removeAttribute('src'); viewed = null; }

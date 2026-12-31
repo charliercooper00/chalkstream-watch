@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mapView, pictureText, toMap, wrap } from '../trip-picture.mjs';
+import { mapView, photoCrop, pictureText, toMap, wrap } from '../trip-picture.mjs';
 import { RIVER_POINTS } from '../conditions.mjs';
 
 const letters = text => text.length;
@@ -20,4 +20,8 @@ test('every river has a shape, and its known point is on its map', () => {
     const view = mapView(river), [x, y] = toMap(...point);
     assert.ok(x > view.x && x < view.x + view.size && y > view.y && y < view.y + view.size, river);
   }
+});
+test('a shared photo keeps its shape, and only a very tall one is trimmed', () => {
+  assert.deepEqual(photoCrop(1600, 1200, 880, 1000), {top: 0, used: 1200, high: 660});
+  const tall = photoCrop(900, 1600, 880, 1000); assert.equal(tall.high, 1000); assert.ok(Math.abs(tall.used - 1022.7) < 0.1 && Math.abs(tall.top * 2 + tall.used - 1600) < 1e-6);
 });

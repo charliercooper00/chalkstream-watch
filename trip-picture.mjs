@@ -69,20 +69,29 @@ export function pictureText(trip, {place = true, notes = true} = {}) {
   };
 }
 
+// The part of a photo to use: all of it, unless it is so tall that the top and bottom must go.
+export function photoCrop(width, height, across, tallest) {
+  const high = Math.min(tallest, Math.round(across * height / width)), used = high / across * width;
+  return {top: (height - used) / 2, used, high};
+}
+
 let logo = null;
 async function getLogo() {
   if (!logo) { const image = new Image(); image.src = './icons/icon-192.png'; await image.decode(); logo = image; }
   return logo;
 }
+async function getPhoto(url) { const image = new Image(); image.src = url; try { await image.decode(); } catch { throw new Error('That photo could not be opened.'); } return image; }
+// show.photo is the address of a photo already on the phone.
 export async function tripPicture(trip, show = {}) {
-  const [badge] = await Promise.all([getLogo().catch(() => null), document.fonts.load(`80px ${KNIT}`, trip.river).catch(() => {})]);
+  const [badge, photo] = await Promise.all([getLogo().catch(() => null), show.photo ? getPhoto(show.photo) : null, document.fonts.load(`80px ${KNIT}`, trip.river).catch(() => {})]);
   const say = pictureText(trip, show), canvas = document.createElement('canvas'), pen = canvas.getContext('2d'), left = EDGE + PAD, map = show.map !== false;
   const font = (size, weight = 400, family = PLAIN) => { pen.font = `${weight} ${size}px ${family}`; }, fit = (size, weight, width, most, text) => { font(size, weight); return text ? wrap(text, width, most, value => pen.measureText(value).width) : []; };
+  const crop = photo && photoCrop(photo.naturalWidth, photo.naturalHeight, INNER, 1000), above = crop ? crop.high + 40 : 0;
   const mapSize = 460, beside = map ? INNER - mapSize - 36 : INNER;
   const facts = [say.species, say.place, say.method].flatMap((text, i) => fit(38, i ? 500 : 700, beside, 2, text).map(line => [line, i ? 500 : 700]));
   const notes = fit(38, 400, INNER, 9, say.notes), weather = fit(30, 500, INNER, 2, say.weather);
   const middle = Math.max(map ? mapSize : 0, 210 + facts.length * 50);
-  const cardHeight = PAD + 96 + 58 + 30 + middle + (notes.length ? 44 + notes.length * 52 : 0) + (weather.length ? 44 + weather.length * 42 : 0) + PAD;
+  const cardHeight = PAD + 96 + 58 + 30 + above + middle + (notes.length ? 44 + notes.length * 52 : 0) + (weather.length ? 44 + weather.length * 42 : 0) + PAD;
   canvas.width = WIDTH; canvas.height = EDGE + cardHeight + 150;
 
   pen.fillStyle = BROWN; pen.fillRect(0, 0, WIDTH, canvas.height); pen.strokeStyle = '#563526'; pen.lineWidth = 6;
@@ -95,6 +104,7 @@ export async function tripPicture(trip, show = {}) {
   pen.textBaseline = 'alphabetic'; pen.textAlign = 'left'; pen.fillStyle = INK; let size = 92; do font(size -= 4, 400, KNIT); while (pen.measureText(trip.river).width > INNER);
   let y = EDGE + PAD + 76; pen.fillText(trip.river, left, y);
   y += 62; font(36, 500); pen.fillStyle = SOFT; pen.fillText(say.day, left, y); y += 46;
+  if (crop) { pen.fillRect(left, y, INNER, crop.high); pen.drawImage(photo, 0, crop.top, photo.naturalWidth, crop.used, left, y, INNER, crop.high); pen.strokeStyle = INK; pen.lineWidth = 10; pen.strokeRect(left + 5, y + 5, INNER - 10, crop.high - 10); y += above; }
   if (map) { drawMap(pen, left + INNER - mapSize, y, mapSize, trip.river, mapView(trip.river), show.place !== false ? pinOf(trip) : null); }
   font(190, 800); pen.fillStyle = PURPLE; pen.fillText(say.caught, left - 6, y + 148); const number = pen.measureText(say.caught).width;
   pen.save(); pen.translate(left + number + 16, y + 34); pen.scale(9, 9); pen.fillStyle = INK; pen.fill(new Path2D(FISH)); pen.restore();
