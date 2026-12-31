@@ -65,6 +65,7 @@ export function tripFromForm(fields, id, userId) {
     start_time: fields.start_time || null, end_time: fields.end_time || null,
     river: fields.river, location: fields.location, species: fields.species,
     catch_count: Number(fields.catch_count), method: fields.method, notes: fields.notes,
+    latitude: fields.latitude ? Number(fields.latitude) : null, longitude: fields.longitude ? Number(fields.longitude) : null,
   };
 }
 
@@ -78,18 +79,20 @@ export function sameSpelling(text, known) {
 // The places used on each river and any extra fish, newest trip first. Built from the trips
 // themselves, so correcting or deleting a mistyped entry also removes it from the lists.
 export function usedBefore(trips) {
-  const places = {}, species = [];
+  const places = {}, species = [], pins = {};
   const add = (list, text) => { const name = sameSpelling(text, list); if (name && !list.includes(name)) list.push(name); };
   for (const trip of [...trips].sort((a, b) => b.fishing_date.localeCompare(a.fishing_date))) {
     add(places[trip.river] ??= [], trip.location);
+    const place = sameSpelling(trip.location, places[trip.river]); if (place && Number.isFinite(trip.latitude)) (pins[trip.river] ??= {})[place] ??= [trip.latitude, trip.longitude];
     if (!SPECIES.includes(sameSpelling(trip.species, SPECIES))) add(species, trip.species);
   }
-  return {places, species};
+  return {places, species, pins};
 }
 
 // The parts of a trip that can be corrected later. Its id and owner never change.
-export function editableFields({fishing_date, start_time, end_time, river, location, species, catch_count, method, notes}) {
-  return {fishing_date, start_time, end_time, river, location, species, catch_count, method, notes};
+export function editableFields({fishing_date, start_time, end_time, river, location, species, catch_count, method, notes, latitude, longitude}) {
+  // A trip that has waited since before pins were added has none to send.
+  return {fishing_date, start_time, end_time, river, location, species, catch_count, method, notes, ...(latitude === undefined ? {} : {latitude, longitude})};
 }
 
 // Conditions belong to a river and a time, so a trip moved to another needs them again.
@@ -107,7 +110,7 @@ export async function sendTrip(trip, insert, update) {
 }
 
 const WEATHER_COLUMNS = ['temperature_c', 'wind_mph', 'gust_mph', 'wind_degrees', 'cloud_percent', 'pressure_hpa', 'rain_mm', 'rain_before_mm'];
-const COLUMNS = ['fishing_date', 'start_time', 'end_time', 'river', 'location', 'species', 'catch_count', 'method', 'notes', 'synced'];
+const COLUMNS = ['fishing_date', 'start_time', 'end_time', 'river', 'location', 'species', 'catch_count', 'method', 'notes', 'latitude', 'longitude', 'synced'];
 export function tripsToCsv(trips) {
   const cell = value => { const text = value == null ? '' : String(value); return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text; };
   // The leading mark makes Excel read accented characters correctly.

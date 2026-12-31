@@ -3,7 +3,8 @@ import { missingConditions, riverText, weatherText, weatherUrl } from './conditi
 import { renderLookback } from './lookback.mjs';
 import { joinPhotos, MOST, onlinePhotos, shrink } from './photos.mjs';
 import { problemEmail } from './report.mjs';
-import { tripPicture } from './trip-picture.mjs';
+import { nearRiver, pinMap, placeAt, riversNear, whereAmI } from './place-pin.mjs';
+import { pinOf, tripPicture } from './trip-picture.mjs';
 import { editableFields, openQueue, readAll, sameOuting, sameSpelling, sendTrip, sessionState, syncPending, tripFromForm, tripsToCsv, SPECIES, usedBefore } from './diary-core.mjs';
 
 const $ = id => document.getElementById(id);
@@ -74,6 +75,7 @@ function tripCard(trip, waiting) {
   top.append(where, make('div', `${trip.catch_count} caught`, 'trip-catch')); card.append(top);
   const details = [trip.location, trip.species, trip.method].filter(Boolean).join(' · ');
   if (details) card.append(make('p', details));
+  if (pinOf(trip)) { const link = make('a', 'Open the pin in maps'); link.href = `https://www.google.com/maps/search/?api=1&query=${pinOf(trip).join()}`; link.target = '_blank'; link.rel = 'noopener noreferrer'; const line = make('p'); line.append(link); card.append(line); }
   if (trip.notes) card.append(make('p', trip.notes, 'notes'));
   const weather = weatherText(trip.conditions?.weather), river = trip.conditions?.river || [];
   if (weather || river.length) {
@@ -118,7 +120,7 @@ async function openPhoto(photo, label) {
 let pictured = null;
 async function openPicture(trip) {
   pictured = {trip, file: null}; $('picture-note').textContent = ''; $('picture-view').querySelector('img').removeAttribute('src');
-  $('picture-view').querySelector('[name=place]').parentElement.hidden = !trip.location; $('picture-view').querySelector('[name=notes]').parentElement.hidden = !trip.notes;
+  $('picture-view').querySelector('[name=place]').parentElement.hidden = !trip.location && !pinOf(trip); $('picture-view').querySelector('[name=notes]').parentElement.hidden = !trip.notes;
   $('picture-view').showModal(); await drawPicture();
 }
 async function drawPicture() {
@@ -214,7 +216,7 @@ function lists() {
   if (kept.owner !== user?.id) kept = {};
   const join = (a = [], b = []) => b.reduce((all, name) => all.includes(sameSpelling(name, all)) ? all : [...all, name], [...a]);
   const river = $('trip-form').elements.river.value;
-  return {places: join(now.places[river], kept.places?.[river]), fish: [...SPECIES, ...join(now.species, kept.species)]};
+  return {pins: {...kept.pins?.[river], ...now.pins[river]}, places: join(now.places[river], kept.places?.[river]), fish: [...SPECIES, ...join(now.species, kept.species)]};
 }
 function fillChoice(id, names, value, other) {
   const select = $(`${id}-choice`), input = $(`${id}-other`).querySelector('input'), match = sameSpelling(value, names);
@@ -227,9 +229,37 @@ function showOther(id, focus) {
   if (focus && !box.hidden) box.querySelector('input').focus();
 }
 function fillPlaces(value) { fillChoice('place', lists().places, value, 'Add a new place…'); }
+// The pin lives in two hidden boxes of the form, so it is saved with everything else.
+let map = null;
+function formPin() { const {latitude, longitude} = $('trip-form').elements; return latitude.value ? [Number(latitude.value), Number(longitude.value)] : null; }
+function setPin(pin, note = '', move = false) {
+  const {latitude, longitude, river} = $('trip-form').elements; [latitude.value, longitude.value] = pin || ['', ''];
+  $('pin-note').textContent = note || (pin ? 'Pin saved with this trip.' : ''); $('pin-remove').hidden = !pin;
+  if (!$('pin-box').hidden) map.show(river.value, pin, move);
+}
+function showMap(open) {
+  $('pin-box').hidden = !open; $('pin-map').setAttribute('aria-expanded', String(open)); $('pin-map').textContent = open ? 'Close the map' : 'Choose on a map';
+  if (open) { map ??= pinMap($('pin-canvas'), pin => nearRiver(pin, $('trip-form').elements.river.value) ? setPin(pin) : setPin(formPin(), 'That is too far from the river. Tap closer to it.')); map.show($('trip-form').elements.river.value, formPin(), true); }
+}
+async function pinHere() {
+  const button = $('pin-here'), form = $('trip-form').elements, was = editing, trip = draft; button.disabled = true; $('pin-note').textContent = 'Finding you…';
+  try {
+    const {pin, within} = await whereAmI(); if (draft !== trip || editing !== was) return; // The form was closed meanwhile.
+    const near = riversNear(...pin), river = was ? near.find(item => item.river === form.river.value) : near[0];
+    if (river.metres > 3000) { $('pin-note').textContent = `You are ${Math.round(river.metres / 1000)} km from ${was ? 'this river' : 'these rivers'}. Choose the spot on the map instead.`; return; }
+    if (form.river.value !== river.river) { form.river.value = river.river; fillPlaces(''); }
+    const known = lists(), place = !chosen('place', known.places) && placeAt(pin, known.pins); if (place) fillPlaces(place);
+    showMap(true); setPin(pin.map(value => Number(value.toFixed(5))), `Pinned on the ${river.river}, to within about ${within} m. Tap the map to move it.`, true);
+  } catch (error) { if (draft === trip) $('pin-note').textContent = error.message; }
+  finally { button.disabled = false; }
+}
+// A place he has pinned before brings its pin with it.
+function placeChosen() { showOther('place', true); const pin = lists().pins[$('place-choice').value]; if (pin && !formPin()) setPin(pin, 'Using the pin from your last trip here.', true); }
+function riverChosen() { fillPlaces(''); const pin = formPin(); setPin(pin && nearRiver(pin, $('trip-form').elements.river.value) ? pin : null, '', true); }
 function chosen(id, names) { const value = $(`${id}-choice`).value; return value === OTHER ? sameSpelling($(`${id}-other`).querySelector('input').value, names) : value; }
 function openForm(trip = {}) {
   fillPlaces(trip.location || ''); fillChoice('fish', lists().fish, trip.species || '', 'Other…');
+  showMap(false); setPin(pinOf(trip));
   draft = [...(photos.get(trip.id) || [])]; $('photo-note').textContent = ''; showDraft();
   showEditing(); $('trip-panel').hidden = false; $('new-trip').hidden = true;
   $('trip-panel').scrollIntoView({block: 'start'});
@@ -409,8 +439,10 @@ async function start() {
   $('photo-close').addEventListener('click', () => $('photo-view').close());
   $('photo-share').addEventListener('click', async () => { try { const blob = await (await fetch(await photoUrl(viewed))).blob(); await handOver(new File([blob], `fishing-photo-${viewed.id.slice(0, 8)}.jpg`, {type: 'image/jpeg'})); } catch (e) { report(e); } });
   for (const choice of document.querySelectorAll('[name=diary-view]')) choice.addEventListener('change', showLookback);
-  $('trip-form').elements.river.addEventListener('change', () => fillPlaces(''));
-  for (const id of ['place', 'fish']) $(`${id}-choice`).addEventListener('change', () => showOther(id, true));
+  $('trip-form').elements.river.addEventListener('change', riverChosen);
+  $('pin-here').addEventListener('click', pinHere); $('pin-map').addEventListener('click', () => showMap($('pin-box').hidden));
+  $('pin-in').addEventListener('click', () => map.zoom(0.5)); $('pin-out').addEventListener('click', () => map.zoom(2)); $('pin-remove').addEventListener('click', () => setPin(null));
+  $('place-choice').addEventListener('change', placeChosen); $('fish-choice').addEventListener('change', () => showOther('fish', true));
   $('help-report').addEventListener('click', () => reportProblem().catch(report));
   $('new-trip').addEventListener('click', newTrip);
   $('cancel-edit').addEventListener('click', closeForm);

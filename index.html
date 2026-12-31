@@ -45,6 +45,9 @@
               <label class="wide">River <select name="river" required><option>Hampshire Avon</option><option>Nadder</option><option>Wylye</option><option>Bourne</option><option>Ebble</option><option>Test</option><option>Itchen</option></select></label>
               <label class="wide">Where on the river <select id="place-choice"></select></label>
               <label id="place-other" class="wide" hidden>New place <input name="location" maxlength="120" placeholder="For example, Beat 1"></label>
+              <div class="wide pin"><span class="field-name">Pin on the map</span><div class="button-row"><button id="pin-here" type="button">Use my location</button><button id="pin-map" type="button" aria-expanded="false" aria-controls="pin-box">Choose on a map</button></div>
+                <div id="pin-box" hidden><canvas id="pin-canvas" role="img" aria-label="Map of the river. Tap to place the pin."></canvas><div class="button-row"><button id="pin-in" type="button" aria-label="Zoom in">+</button><button id="pin-out" type="button" aria-label="Zoom out">−</button><button id="pin-remove" type="button">Remove pin</button></div></div>
+                <p id="pin-note" class="muted" role="status"></p><input type="hidden" name="latitude"><input type="hidden" name="longitude"></div>
               <label>Fish <select id="fish-choice"></select></label><label>Number caught <input name="catch_count" type="number" inputmode="numeric" min="0" max="999" value="0" required></label>
               <label id="fish-other" class="wide" hidden>Which fish? <input name="species" maxlength="100"></label>
               <label class="wide">Method or fly <input name="method" maxlength="120"></label>
@@ -75,7 +78,7 @@
 
   <dialog id="photo-view" class="photo-view" aria-label="Photo"><img alt=""><div class="button-row"><button id="photo-share" type="button">Save or share</button><button id="photo-close" type="button">Close</button></div></dialog>
   <dialog id="picture-view" class="photo-view" aria-label="Trip picture"><img alt="">
-    <fieldset class="ticks"><legend>Show</legend><label><input type="checkbox" name="place" checked> Place</label><label><input type="checkbox" name="notes" checked> Notes</label><label><input type="checkbox" name="map" checked> River map</label></fieldset>
+    <fieldset class="ticks"><legend>Show</legend><label><input type="checkbox" name="place" checked> Place and pin</label><label><input type="checkbox" name="notes" checked> Notes</label><label><input type="checkbox" name="map" checked> River map</label></fieldset>
     <p id="picture-note" class="muted" role="status"></p><div class="button-row"><button id="picture-share" class="primary" type="button">Save or share</button><button id="picture-close" type="button">Close</button></div></dialog>
   <dialog id="help" class="help-box" aria-labelledby="help-title"><div class="panel">
     <h3 id="help-title">Help</h3>

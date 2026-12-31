@@ -8,16 +8,17 @@ const KNIT = '"Chalkstream Knit", sans-serif', PLAIN = 'ui-rounded, "SF Pro Roun
 const FISH = 'M3 0h4v1h1v1h1V1h1V0h1v5h-1V4H9V3H8v1H7v1H3V4H2V3H1V2h1V1h1z';
 const TOWNS = [['Salisbury', 51.070, -1.795, 'Hampshire Avon', 'Nadder', 'Bourne', 'Ebble', 'Wylye'], ['Winchester', 51.061, -1.311, 'Itchen'], ['Stockbridge', 51.113, -1.491, 'Test'], ['Ringwood', 50.846, -1.789, 'Hampshire Avon'], ['Pewsey', 51.340, -1.763, 'Hampshire Avon'],
   ['Amesbury', 51.172, -1.780, 'Hampshire Avon'], ['Fordingbridge', 50.927, -1.791, 'Hampshire Avon'], ['Warminster', 51.205, -2.180, 'Wylye'], ['Tisbury', 51.064, -2.080, 'Nadder'], ['Romsey', 50.989, -1.499, 'Test'], ['Andover', 51.208, -1.480], ['Alresford', 51.090, -1.163, 'Itchen'], ['Eastleigh', 50.968, -1.351, 'Itchen']];
-const SQUASH = Math.cos(51.1 * Math.PI / 180); // A step east covers less ground than a step south.
+export const SQUASH = Math.cos(51.1 * Math.PI / 180); // A step east covers less ground than a step south.
 
 export const toMap = (latitude, longitude) => [(longitude - WEST) / STEP * SQUASH, (NORTH - latitude) / STEP];
+export const fromMap = (x, y) => [NORTH - y * STEP, WEST + x / SQUASH * STEP];
 // The square of map that shows a whole river with a little room round it.
 export function mapView(river) {
   const all = (SHAPES[river] || Object.values(SHAPES).flat()).flat(), xs = all.filter((_, i) => i % 2 === 0).map(x => x * SQUASH), ys = all.filter((_, i) => i % 2);
   const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], size = Math.max(right - left, bottom - top) * 1.24;
   return {x: (left + right - size) / 2, y: (top + bottom - size) / 2, size};
 }
-export function drawMap(pen, left, top, size, river, view = mapView(river)) {
+export function drawMap(pen, left, top, size, river, view = mapView(river), pin = null) {
   const scale = size / view.size, place = (x, y) => [left + (x - view.x) * scale, top + (y - view.y) * scale];
   pen.save(); pen.beginPath(); pen.rect(left, top, size, size); pen.clip(); pen.lineJoin = pen.lineCap = 'round';
   const trace = (lines, colour, width) => { pen.strokeStyle = colour; pen.lineWidth = width; pen.beginPath(); for (const line of lines) for (let i = 0; i < line.length; i += 2) pen[i ? 'lineTo' : 'moveTo'](...place(line[i] * SQUASH, line[i + 1])); pen.stroke(); };
@@ -34,8 +35,13 @@ export function drawMap(pen, left, top, size, river, view = mapView(river)) {
     pen.fillStyle = INK; pen.fillRect(x - half, y - half, 2 * half, 2 * half);
     pen.textAlign = before ? 'right' : 'left'; pen.strokeStyle = CARD; const at = before ? x - 2.5 * half : x + 2.5 * half; pen.strokeText(name, at, y); pen.fillText(name, at, y);
   }
+  if (pin) {
+    const [x, y] = place(...toMap(...pin)), r = size / 26; pen.beginPath(); pen.arc(x, y - 2.1 * r, r, Math.PI * .85, Math.PI * 2.15); pen.lineTo(x, y); pen.closePath();
+    pen.strokeStyle = INK; pen.lineWidth = r * .7; pen.stroke(); pen.fillStyle = '#ffd84d'; pen.fill(); pen.beginPath(); pen.arc(x, y - 2.1 * r, r * .38, 0, Math.PI * 2); pen.fillStyle = INK; pen.fill();
+  }
   pen.restore();
 }
+export const pinOf = trip => Number.isFinite(trip.latitude) && Number.isFinite(trip.longitude) ? [trip.latitude, trip.longitude] : null;
 
 // Split text into lines that fit, keeping his own line breaks and cutting very long words. Extra lines end in "…".
 export function wrap(text, width, most, measure) {
@@ -89,7 +95,7 @@ export async function tripPicture(trip, show = {}) {
   pen.textBaseline = 'alphabetic'; pen.textAlign = 'left'; pen.fillStyle = INK; let size = 92; do font(size -= 4, 400, KNIT); while (pen.measureText(trip.river).width > INNER);
   let y = EDGE + PAD + 76; pen.fillText(trip.river, left, y);
   y += 62; font(36, 500); pen.fillStyle = SOFT; pen.fillText(say.day, left, y); y += 46;
-  if (map) { drawMap(pen, left + INNER - mapSize, y, mapSize, trip.river); }
+  if (map) { drawMap(pen, left + INNER - mapSize, y, mapSize, trip.river, mapView(trip.river), show.place !== false ? pinOf(trip) : null); }
   font(190, 800); pen.fillStyle = PURPLE; pen.fillText(say.caught, left - 6, y + 148); const number = pen.measureText(say.caught).width;
   pen.save(); pen.translate(left + number + 16, y + 34); pen.scale(9, 9); pen.fillStyle = INK; pen.fill(new Path2D(FISH)); pen.restore();
   font(40, 700); pen.fillStyle = INK; pen.fillText('caught', left + number + 18, y + 140);

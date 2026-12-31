@@ -55,7 +55,7 @@ test('blank trip times are stored as missing, not midnight', () => {
 test('CSV export keeps commas, quotes and line breaks inside one cell', () => {
   const csv = tripsToCsv([{fishing_date: '2026-06-01', river: 'Test', catch_count: 0, notes: 'Said "hello",\nthen left', synced: true}]);
   assert.ok(csv.startsWith('\uFEFFfishing_date,'));
-  assert.ok(csv.endsWith('2026-06-01,,,Test,,,0,,"Said ""hello"",\nthen left",true,,,,,,,,,\r\n'));
+  assert.ok(csv.endsWith('2026-06-01,,,Test,,,0,,"Said ""hello"",\nthen left",,,true,,,,,,,,,\r\n'));
 });
 test('export reads every page of a long diary', async () => {
   const rows = Array.from({length: 2500}, (_, i) => i);

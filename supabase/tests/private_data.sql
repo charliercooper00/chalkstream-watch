@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(36);
+select plan(40);
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values ('00000000-0000-0000-0000-000000000001', 'authenticated', 'authenticated', 'a@example.test', '', now(), now()),
        ('00000000-0000-0000-0000-000000000002', 'authenticated', 'authenticated', 'b@example.test', '', now(), now());
@@ -34,6 +34,10 @@ select throws_ok($$update public.fishing_trips set river = 'Thames' where id = '
 select isnt_empty($$update public.fishing_trips set conditions = '{"weather":{"temperature_c":14}}' where id = '10000000-0000-0000-0000-000000000003' returning id$$, 'A can store conditions with their own trip');
 select throws_ok($$update public.fishing_trips set conditions = '[]' where id = '10000000-0000-0000-0000-000000000003'$$, '23514', null, 'conditions must be an object');
 select throws_ok($$update public.fishing_trips set conditions = jsonb_build_object('x', repeat('y', 5000)) where id = '10000000-0000-0000-0000-000000000003'$$, '23514', null, 'conditions stay small');
+select isnt_empty($$update public.fishing_trips set latitude = 51.11, longitude = -1.49 where id = '10000000-0000-0000-0000-000000000003' returning id$$, 'A can pin their own trip');
+select throws_ok($$update public.fishing_trips set longitude = null where id = '10000000-0000-0000-0000-000000000003'$$, '23514', null, 'a pin needs both numbers');
+select throws_ok($$update public.fishing_trips set latitude = 40 where id = '10000000-0000-0000-0000-000000000003'$$, '23514', null, 'a pin must be near these rivers');
+select is_empty($$update public.fishing_trips set latitude = 51.11, longitude = -1.49 where id = '10000000-0000-0000-0000-000000000002' returning id$$, 'A cannot pin B trip');
 select isnt_empty($$delete from public.fishing_trips where id = '10000000-0000-0000-0000-000000000003' returning id$$, 'A can delete their own trip');
 select is_empty($$delete from public.fishing_trips where id = '10000000-0000-0000-0000-000000000002' returning id$$, 'A cannot delete B trip by its id');
 select is((select value from public.app_settings where name = 'help_email'), 'help@example.test', 'signed-in people can read where to report a problem');
