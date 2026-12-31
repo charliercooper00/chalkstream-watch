@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../freshness.js';
 
-const {reading, snapshotWarning, trend, height, rainOutlook, riverOutlook, sewage} = globalThis.Freshness;
+const {reading, snapshotWarning, trend, height, rainOutlook, riverOutlook, sewage, water} = globalThis.Freshness;
 const now = Date.parse('2026-12-28T12:00:00Z'), hoursAgo = h => now - h * 3600000;
 const gauge = {measurement: {value: 1}}, daily = {measurement: {value: 1}, statistic: 'daily mean'};
 
@@ -71,4 +71,15 @@ test('sewage wording follows what was reported and how long ago', () => {
   assert.equal(sewage(river([], {checked: hour(30)}), now).kind, 'unknown');
   assert.equal(sewage(river([], {updated: hour(40)}), now).kind, 'unknown');
   assert.equal(sewage(undefined, now), null);
+});
+
+test('warm water is flagged above 19 degrees, and old readings are not shown as current', () => {
+  const river = (value, warmest, age = 1) => ({value, warmest, observed_at: new Date(hoursAgo(age)).toISOString(), warmest_at: new Date(hoursAgo(age + 3)).toISOString()});
+  assert.equal(water(river(9.47, 9.6), now).text, '9.5°C');
+  assert.equal(water(river(9.47, 9.6), now).kind, 'fine');
+  assert.equal(water(river(19, 19), now).kind, 'fine');
+  assert.equal(water(river(19.4, 20), now).kind, 'warm');
+  assert.equal(water(river(17, 20), now).kind, 'warmed');
+  assert.equal(water(river(9, 9, 13), now), null);
+  assert.equal(water(undefined, now), null);
 });

@@ -82,5 +82,12 @@ globalThis.Freshness = (() => {
     return {text: "no discharges reported in the last 2 days", kind: "none", running, stopped};
   }
 
-  return {reading, snapshotWarning, trend, height, rainOutlook, riverOutlook, sewage};
+  // Above 19°C the Environment Agency suggests not fishing for salmon, trout and grayling.
+  const TOO_WARM = 19;
+  function water(river, now) {
+    if (!river || now - Date.parse(river.observed_at) > 12 * HOUR) return null;
+    return {text: `${river.value.toFixed(1)}°C`, kind: river.value > TOO_WARM ? "warm" : river.warmest > TOO_WARM ? "warmed" : "fine"};
+  }
+
+  return {reading, snapshotWarning, trend, height, rainOutlook, riverOutlook, sewage, water};
 })();

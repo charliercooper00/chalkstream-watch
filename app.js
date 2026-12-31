@@ -128,6 +128,17 @@ function sewagePanel(river) {
   const link = el("a", `${record.company}'s live map`); link.href = record.company === "Southern Water" ? "https://www.southernwater.co.uk/rivers-and-seas-watch" : "https://www.wessexwater.co.uk/coast-and-rivers-watch-map"; link.target = "_blank"; link.rel = "noopener noreferrer"; node.append(link);
   return node;
 }
+function waterPanel(river) {
+  const record = snapshot.water?.[river], state = Freshness.water(record, Date.now()); if (!state) return null;
+  const node = el("section", null, "water"), line = el("p"); line.append(el("b", "Water: "), `${state.text} at ${record.place}`); node.append(line);
+  if (state.kind !== "fine") {
+    node.classList.add("warm");
+    const advice = el("p", state.kind === "warm" ? "Above 19°C, the Environment Agency suggests not fishing for trout, grayling or salmon. " : `It reached ${record.warmest.toFixed(1)}°C on ${shortTime(record.warmest_at)}. Above 19°C, the Environment Agency suggests not fishing for trout, grayling or salmon. `);
+    const link = el("a", "Their advice"); link.href = "https://ifm.org.uk/wp-content/uploads/2025/08/Fishing-during-hot-weather.pdf"; link.target = "_blank"; link.rel = "noopener noreferrer"; advice.append(link); node.append(advice);
+  }
+  node.append(el("p", `Measured ${shortTime(record.observed_at)}`, "muted"));
+  return node;
+}
 const shortTime = value => new Date(value).toLocaleString("en-GB", {weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London"});
 const openSewage = new Set();
 function render() {
@@ -136,7 +147,7 @@ function render() {
   const order = station => (station.parameter === "level" ? 0 : station.statistic === "daily mean" ? 2 : 1);
   const groups = RIVERS.filter(river => river !== "All" && (selected === "All" || river === selected)).map(river => {
     const records = snapshot.stations.filter(s => s.river === river).sort((a, b) => order(a) - order(b)); if (!records.length) return null;
-    const group = el("section", null, "river-group"), list = el("div", null, "gauges"); list.append(...records.map(gauge)); const rain = rainForecast(river); group.append(el("h3", river), ...[rain, sewagePanel(river)].filter(Boolean), list); return group;
+    const group = el("section", null, "river-group"), list = el("div", null, "gauges"); list.append(...records.map(gauge)); const rain = rainForecast(river); group.append(el("h3", river), ...[rain, waterPanel(river), sewagePanel(river)].filter(Boolean), list); return group;
   }).filter(Boolean);
   elements.results.replaceChildren(...(groups.length ? groups : [el("p", "No gauges available for this river.")]));
 }

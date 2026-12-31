@@ -13,6 +13,7 @@ from urllib.request import Request, urlopen
 
 from outlook import add_outlooks
 from sewage import collect_sewage
+from water import collect_water
 
 BASE = "https://environment.data.gov.uk/flood-monitoring/"
 STATIONS = {
@@ -292,8 +293,9 @@ def main():
         print("River outlook unavailable: " + type(exc).__name__, file=sys.stderr)
         outlook = {}
     sewage = collect_sewage(previous.get("sewage"), get_json)
+    water = collect_water(previous.get("water"), get_json)
     snapshot = {"generated_at": datetime.now(timezone.utc).isoformat(), "source": "Environment Agency flood and river level data from the real-time data API (Beta)",
-                "licence": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/", "stations": sorted(records, key=lambda x: (x["river"], x["station"])), "rain": rain, "outlook": outlook, "sewage": sewage}
+                "licence": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/", "stations": sorted(records, key=lambda x: (x["river"], x["station"])), "rain": rain, "outlook": outlook, "sewage": sewage, "water": water}
     target.parent.mkdir(exist_ok=True)
     temp = target.with_suffix(".tmp")
     temp.write_text(json.dumps(snapshot, separators=(",", ":")) + "\n", encoding="utf-8")
@@ -302,6 +304,7 @@ def main():
     print("Rain (mm): " + ("; ".join(f"{river} " + ", ".join(f"{d['date'][5:]} {d['mm']}" for d in days) for river, days in rain["rivers"].items()) if rain else "none"))
     print("Outlook: " + ("; ".join(f"{river} {o['label']} by {o['by']} ({o['change']:+})" for river, o in outlook.items()) or "none"))
     print("Sewage: " + "; ".join(f"{river} {len(s['events'])} in a week, {s['watched']} watched, {s['offline']} offline" for river, s in sewage.items()))
+    print("Water: " + ("; ".join(f"{river} {w['value']} C at {w['observed_at']}, warmest {w['warmest']}" for river, w in water.items()) or "none"))
     print("Time of year: " + "; ".join(f"{r['station']} {r['season']['label']}" for r in records if r.get("season")))
 
 
