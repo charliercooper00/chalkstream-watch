@@ -3,6 +3,7 @@ import { missingConditions, riverText, weatherText, weatherUrl } from './conditi
 import { renderLookback } from './lookback.mjs';
 import { joinPhotos, MOST, onlinePhotos, shrink } from './photos.mjs';
 import { problemEmail } from './report.mjs';
+import { tripPicture } from './trip-picture.mjs';
 import { editableFields, openQueue, readAll, sameOuting, sameSpelling, sendTrip, sessionState, syncPending, tripFromForm, tripsToCsv, SPECIES, usedBefore } from './diary-core.mjs';
 
 const $ = id => document.getElementById(id);
@@ -85,7 +86,7 @@ function tripCard(trip, waiting) {
   if (pictures.length) { const box = make('div', '', 'photos'); box.append(...pictures.map((photo, i) => thumbnail(photo, `Photo ${i + 1}, ${trip.river}, ${day}`))); card.append(box); }
   if (waiting) card.append(make('p', 'Waiting to sync', 'badge'));
   const actions = make('div', '', 'trip-actions');
-  for (const [text, action] of [['Edit', async () => startEdit(trip, waiting)], ['Delete', () => deleteTrip(trip, waiting)]]) {
+  for (const [text, action] of [['Edit', async () => startEdit(trip, waiting)], ['Picture', () => openPicture(trip)], ['Delete', () => deleteTrip(trip, waiting)]]) {
     const button = make('button', text); button.type = 'button'; button.setAttribute('aria-label', `${text} trip on ${day}, ${trip.river}`); button.addEventListener('click', () => action().catch(report)); actions.append(button);
   }
   card.append(actions); return card;
@@ -113,7 +114,25 @@ let viewed = null;
 async function openPhoto(photo, label) {
   const image = $('photo-view').querySelector('img'); image.src = await photoUrl(photo); image.alt = label; viewed = photo; $('photo-view').showModal();
 }
-function forgetPhotos() { for (const url of photoUrls.values()) URL.revokeObjectURL(url); photoUrls.clear(); photos = new Map(); if ($('photo-view').open) $('photo-view').close(); $('photo-view').querySelector('img').removeAttribute('src'); viewed = null; }
+// A picture of one trip to share. It is made again when a tick changes, and is ready before Share is tapped, as phones require.
+let pictured = null;
+async function openPicture(trip) {
+  pictured = {trip, file: null}; $('picture-note').textContent = ''; $('picture-view').querySelector('img').removeAttribute('src');
+  $('picture-view').querySelector('[name=place]').parentElement.hidden = !trip.location; $('picture-view').querySelector('[name=notes]').parentElement.hidden = !trip.notes;
+  $('picture-view').showModal(); await drawPicture();
+}
+async function drawPicture() {
+  const mine = pictured, show = Object.fromEntries([...$('picture-view').querySelectorAll('input')].map(input => [input.name, input.checked])), turn = mine.turn = (mine.turn || 0) + 1;
+  mine.file = null; $('picture-share').disabled = true;
+  try {
+    const blob = await tripPicture(mine.trip, show); if (pictured !== mine || mine.turn !== turn) return;
+    mine.file = new File([blob], `fishing-${mine.trip.river.toLowerCase().replaceAll(' ', '-')}-${mine.trip.fishing_date}.png`, {type: 'image/png'});
+    const image = $('picture-view').querySelector('img'); URL.revokeObjectURL(image.src); image.src = URL.createObjectURL(blob);
+    image.alt = `${mine.trip.river}, ${mine.trip.catch_count} caught`; $('picture-share').disabled = false;
+  } catch (error) { if (pictured === mine) $('picture-note').textContent = error.message; }
+}
+function forgetPicture() { const image = $('picture-view').querySelector('img'); URL.revokeObjectURL(image.src); image.removeAttribute('src'); pictured = null; }
+function forgetPhotos() { if ($('picture-view').open) $('picture-view').close(); for (const url of photoUrls.values()) URL.revokeObjectURL(url); photoUrls.clear(); photos = new Map(); if ($('photo-view').open) $('photo-view').close(); $('photo-view').querySelector('img').removeAttribute('src'); viewed = null; }
 function showDraft() {
   $('draft-photos').replaceChildren(...draft.map((photo, i) => {
     const box = document.createElement('div'), remove = document.createElement('button'), name = `Photo ${i + 1}`; box.className = 'draft'; remove.type = 'button'; remove.textContent = 'Remove'; remove.setAttribute('aria-label', `Remove photo ${i + 1}`);
@@ -384,6 +403,9 @@ async function start() {
     if (live) sync().catch(() => status('Saved on this device; sync will retry when available.'));
   } catch(e) { report(e); } finally { $('save-trip').disabled = false; } });
   $('add-photo').querySelector('input').addEventListener('change', event => { const files = [...event.target.files]; event.target.value = ''; preparing = preparing.then(() => addPhotos(files)); });
+  $('picture-close').addEventListener('click', () => $('picture-view').close()); $('picture-view').addEventListener('close', forgetPicture);
+  for (const input of $('picture-view').querySelectorAll('input')) input.addEventListener('change', drawPicture);
+  $('picture-share').addEventListener('click', async () => { try { if (pictured?.file) await handOver(pictured.file); } catch (e) { $('picture-note').textContent = e.message; } });
   $('photo-close').addEventListener('click', () => $('photo-view').close());
   $('photo-share').addEventListener('click', async () => { try { const blob = await (await fetch(await photoUrl(viewed))).blob(); await handOver(new File([blob], `fishing-photo-${viewed.id.slice(0, 8)}.jpg`, {type: 'image/jpeg'})); } catch (e) { report(e); } });
   for (const choice of document.querySelectorAll('[name=diary-view]')) choice.addEventListener('change', showLookback);

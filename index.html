@@ -22,7 +22,7 @@
 
   <main class="wrap">
     <section id="view-rivers" aria-labelledby="river-heading">
-      <div class="view-head"><h2 id="river-heading">River levels</h2><button class="help" type="button">Help</button><p id="updated" class="muted" role="status">Loading readings…</p></div>
+      <div class="view-head"><h2 id="river-heading">River levels</h2><button class="help" type="button">Help</button><p class="muted"><span id="updated" role="status">Loading readings…</span> <button id="refresh" class="refresh" type="button">Refresh</button></p></div>
       <p id="snapshot-warning" class="warning" role="status" hidden></p>
       <div class="filters" role="group" aria-label="Choose a river" id="filters"></div>
       <fieldset class="segments"><legend>Chart period</legend><label><input type="radio" name="history-window" value="1"><span>24 hours</span></label><label><input type="radio" name="history-window" value="7" checked><span>7 days</span></label><label><input type="radio" name="history-window" value="28"><span>28 days</span></label></fieldset>
@@ -74,12 +74,16 @@
   </main>
 
   <dialog id="photo-view" class="photo-view" aria-label="Photo"><img alt=""><div class="button-row"><button id="photo-share" type="button">Save or share</button><button id="photo-close" type="button">Close</button></div></dialog>
+  <dialog id="picture-view" class="photo-view" aria-label="Trip picture"><img alt="">
+    <fieldset class="ticks"><legend>Show</legend><label><input type="checkbox" name="place" checked> Place</label><label><input type="checkbox" name="notes" checked> Notes</label><label><input type="checkbox" name="map" checked> River map</label></fieldset>
+    <p id="picture-note" class="muted" role="status"></p><div class="button-row"><button id="picture-share" class="primary" type="button">Save or share</button><button id="picture-close" type="button">Close</button></div></dialog>
   <dialog id="help" class="help-box" aria-labelledby="help-title"><div class="panel">
     <h3 id="help-title">Help</h3>
     <button id="help-tour" class="primary big" type="button">Show me round</button>
     <details><summary>Put it on your home screen</summary><p><b>iPhone:</b> open this page in Safari, tap Share, then Add to Home Screen. <b>Android:</b> open the browser menu, then tap Add to Home screen.</p></details>
     <details><summary>Use it with no signal</summary><p>You see the last readings the phone saved, with the time they were collected. New trips wait on the phone and are sent when you open the app with signal.</p></details>
     <details><summary>Change a trip</summary><p>Tap Edit under the trip. Trips that have already been sent need signal to change or delete.</p></details>
+    <details><summary>Share a trip</summary><p>Tap Picture under the trip. Untick the place or notes if you would rather keep them to yourself, then tap Save or share.</p></details>
     <details><summary>Forgotten password</summary><p>Ask the person who invited you to set a new one.</p></details>
     <button id="help-report" type="button" hidden>Report a problem</button><p id="help-report-note" class="muted">Sign in to the diary to report a problem.</p>
     <button id="help-close" type="button">Close</button>

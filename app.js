@@ -147,8 +147,16 @@ async function init() {
   catch (error) { if (snapshot) { showWarning(); return; } elements.updated.textContent="Readings unavailable"; elements.results.replaceChildren(el("p", "The monitoring snapshot could not be loaded. Please try again later."));}
 }
 init();
+// Fetch the newest readings, and look for a new version of the app. A new version reloads the page by itself.
+const lookForUpdate = async () => (await navigator.serviceWorker?.getRegistration())?.update();
+document.getElementById("refresh").addEventListener("click", async event => {
+  const button = event.currentTarget; button.disabled = true; button.textContent = "Checking…";
+  const [, update] = await Promise.allSettled([init(), lookForUpdate()]);
+  button.textContent = update.status === "rejected" || !navigator.onLine ? "No signal" : "Up to date"; button.disabled = false;
+  setTimeout(() => { button.textContent = "Refresh"; }, 3000);
+});
 // An app opened from the home screen can resume without reloading, so check again when it returns.
-document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - loadedAt > 600000) init(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - loadedAt > 600000) { init(); lookForUpdate().catch(() => {}); } });
 if ("serviceWorker" in navigator) {
   const updating = Boolean(navigator.serviceWorker.controller);
   // A new release has been saved. Show it now, unless a trip is being written; then it waits for the next visit.

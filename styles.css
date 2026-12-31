@@ -100,3 +100,4 @@ button:disabled{opacity:.6}
 .sewage{border:9px solid transparent;border-image:var(--edge) 9 / 9px;background:var(--fill) padding-box;color:var(--ink);margin-bottom:.6rem;padding:.1rem .35rem}
 .sewage.running{--fill:var(--warn)}.sewage summary{cursor:pointer;padding:.3rem 0}.sewage.recent summary b,.sewage.running summary span{font-weight:700}
 .sewage ul{list-style:none;margin:.3rem 0 .6rem;padding:0}.sewage li{display:grid;padding:.35rem 0;border-top:3px dotted var(--line)}.sewage p{margin:.4rem 0;font-size:.92rem}.sewage .muted{color:var(--soft)}.sewage.running .muted{color:var(--ink)}.sewage a{color:var(--purple);font-weight:600}
+.refresh{border:0;background:none;color:var(--mint);font:inherit;font-weight:700;text-decoration:underline;padding:.5rem .4rem;margin:-.5rem 0}
