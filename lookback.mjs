@@ -30,6 +30,31 @@ export function monthDays(year, month) {
 
 // How many trips with conditions are needed before comparing them says anything at all.
 const ENOUGH = 5;
+
+const middle = values => { const list = [...values].sort((a, b) => a - b), half = list.length / 2; return list.length % 2 ? list[Math.floor(half)] : (list[half - 1] + list[half]) / 2; };
+// What was different about the days with most fish on one river. The best third by fish, or null when the catches are too alike.
+export const BEST_NEEDS = 8;
+export function bestDays(trips) {
+  const known = trips.filter(trip => trip.conditions?.weather || trip.conditions?.river?.length);
+  if (known.length < BEST_NEEDS) return {known: known.length, rows: null};
+  const mark = [...known].sort((a, b) => b.catch_count - a.catch_count)[Math.round(known.length / 3) - 1].catch_count;
+  const best = known.filter(trip => trip.catch_count >= mark && trip.catch_count > 0), rest = known.filter(trip => !best.includes(trip));
+  if (!best.length || best.length > known.length / 2) return {known: known.length, rows: []};
+  // Levels at two gauges cannot be compared, so use the one most trips have.
+  const seen = new Map(); for (const trip of known) for (const reading of trip.conditions.river || []) if (reading.kind === 'level') seen.set(reading.station, (seen.get(reading.station) || 0) + 1);
+  const gauge = [...seen].sort((a, b) => b[1] - a[1])[0]?.[0], weather = name => trip => trip.conditions.weather?.[name];
+  const rows = [
+    [gauge && `Level at ${gauge}`, trip => trip.conditions.river?.find(reading => reading.station === gauge && reading.kind === 'level')?.value, value => `${value.toFixed(2)} m`],
+    ['Air temperature', weather('temperature_c'), value => `${Math.round(value)}°C`],
+    ['Cloud', weather('cloud_percent'), value => `${Math.round(value)}%`],
+    ['Wind', weather('wind_mph'), value => `${Math.round(value)} mph`],
+    ['Rain in the 2 days before', weather('rain_before_mm'), value => `${value.toFixed(1)} mm`],
+  ].flatMap(([name, read, show]) => {
+    const [mine, others] = [best, rest].map(list => list.map(read).filter(Number.isFinite));
+    return name && mine.length >= 2 && others.length >= 2 ? [{name, best: show(middle(mine)), rest: show(middle(others))}] : [];
+  });
+  return {known: known.length, best: best.length, rest: rest.length, from: mark, rows};
+}
 const FISH = 'M3 0h4v1h1v1h1V1h1V0h1v5h-1V4H9V3H8v1H7v1H3V4H2V3H1V2h1V1h1z';
 const make = (tag, text = '', className = '') => { const node = document.createElement(tag); node.textContent = text; if (className) node.className = className; return node; };
 function button(text, className, label, action) { const node = make('button', text, className); node.type = 'button'; node.setAttribute('aria-label', label); node.addEventListener('click', action); return node; }
@@ -45,6 +70,24 @@ function bars(title, rows, note) {
     track.append(bar, make('strong', String(row.average))); item.append(name, track); list.append(item);
   }
   panel.append(make('h3', title), make('p', note, 'muted'), list); return panel;
+}
+
+// Uses every year, because one season rarely has enough trips.
+function bestPanels(trips) {
+  const rivers = [...new Set(trips.map(trip => trip.river))].map(river => [river, bestDays(trips.filter(trip => trip.river === river))]).sort((a, b) => b[1].known - a[1].known);
+  const ready = rivers.filter(([, found]) => found.rows);
+  if (!ready.length) {
+    const panel = make('section', '', 'panel'), [river, found] = rivers[0];
+    panel.append(make('h3', 'Best days'), make('p', `This will show the river level and weather when you caught most. It needs ${BEST_NEEDS} trips on one river with conditions saved. ${river} has ${found.known} so far.`, 'muted')); return [panel];
+  }
+  return ready.map(([river, found]) => {
+    const panel = make('section', '', 'panel'); panel.append(make('h3', `Best days: ${river}`));
+    if (!found.rows.length) { panel.append(make('p', 'Your catches are too alike so far to pick out the best days.', 'muted')); return panel; }
+    const table = make('table', '', 'best-days'), head = make('tr');
+    head.append(make('td'), ...[`Best ${found.best}`, `Other ${found.rest}`].map(text => { const cell = make('th', text); cell.scope = 'col'; return cell; })); table.append(head);
+    for (const row of found.rows) { const line = make('tr'), name = make('th', row.name); name.scope = 'row'; line.append(name, make('td', row.best), make('td', row.rest)); table.append(line); }
+    panel.append(make('p', `Your best days are the ${found.best} trips with ${found.from} or more fish, from all years. Each figure is the middle one. A few trips can mislead.`, 'muted'), table); return panel;
+  });
 }
 
 const view = {year: null, month: null, day: null};
@@ -90,6 +133,7 @@ export function renderLookback(root, trips, card) {
     const known = summary.trips.filter(groupOf).length;
     if (known >= ENOUGH) parts.push(bars(title, compare(summary.trips, groupOf, order), `Average fish per trip, from the ${known} trips with ${what}. A few trips can mislead.`));
   }
+  parts.push(...bestPanels(trips));
   const focus = root.contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') : null;
   root.replaceChildren(...parts);
   if (focus) [...root.querySelectorAll('button')].find(node => node.getAttribute('aria-label') === focus)?.focus({preventScroll: true});
