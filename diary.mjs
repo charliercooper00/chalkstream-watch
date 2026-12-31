@@ -88,7 +88,7 @@ function tripCard(trip, waiting) {
   if (pictures.length) { const box = make('div', '', 'photos'); box.append(...pictures.map((photo, i) => thumbnail(photo, `Photo ${i + 1}, ${trip.river}, ${day}`))); card.append(box); }
   if (waiting) card.append(make('p', 'Waiting to sync', 'badge'));
   const actions = make('div', '', 'trip-actions');
-  for (const [text, action] of [['Edit', async () => startEdit(trip, waiting)], ['Picture', () => openPicture(trip)], ['Delete', () => deleteTrip(trip, waiting)]]) {
+  for (const [text, action] of [['Edit', async () => startEdit(trip, waiting)], ['Share', () => openPicture(trip)], ['Delete', () => deleteTrip(trip, waiting)]]) {
     const button = make('button', text); button.type = 'button'; button.setAttribute('aria-label', `${text} trip on ${day}, ${trip.river}`); button.addEventListener('click', () => action().catch(report)); actions.append(button);
   }
   card.append(actions); return card;
